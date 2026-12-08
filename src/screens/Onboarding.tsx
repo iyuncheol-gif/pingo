@@ -32,8 +32,8 @@ const LEVELS = [
 ];
 
 /** 실력 선택 → 건너뛸 유닛 수. 각 CEFR 섹션의 경계에 맞춘다.
-    A1 14유닛(0~13) · A2 14유닛(14~27) · B1 5유닛(28~32) · B2 5유닛(33~37) */
-const LEVEL_SKIP = [0, 2, 14, 28, 33];
+    A1 14유닛(0~13) · A2 14유닛(14~27) · B1 11유닛(28~38) · B2 11유닛(39~49) */
+const LEVEL_SKIP = [0, 2, 14, 28, 39];
 
 type Step = "hello" | "reason" | "goal" | "level" | "entry" | "name" | "placement";
 
