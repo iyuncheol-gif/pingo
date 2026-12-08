@@ -9,7 +9,7 @@
    ============================================================ */
 
 import { ALL_UNITS, type Sentence, type Tier, type Word } from "../data/course";
-import { hasArt } from "../art/pictograms";
+import { hasArt, looksAlike } from "../art/pictograms";
 import { josa } from "../lib/ko";
 import { hashString, mulberry32, sample, shuffle } from "./rng";
 import type { Exercise, LessonSpec } from "./types";
@@ -111,7 +111,11 @@ export function buildLesson(spec: LessonSpec, attempt = 0): Exercise[] {
   const artPool = outsideWords.filter((w) => hasArt(w.en));
 
   artWords.forEach((word, index) => {
-    const decoys = sample(artPool, rule.choices - 1, rand);
+    const decoys = sample(
+      artPool.filter((other) => !looksAlike(word.en, other.en)),
+      rule.choices - 1,
+      rand,
+    );
     items.push({
       kind: "pick-image",
       id: nextId(),

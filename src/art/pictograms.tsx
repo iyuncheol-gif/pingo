@@ -754,22 +754,43 @@ export const PICTOGRAMS: Record<string, Art> = {
   rain, snow, umbrella, money, hospital, medicine, movie, music,
 };
 
-/* 디자인 생성으로 받은 픽토그램(투명 PNG).
+/* 디자인 생성으로 받은 픽토그램(투명 WebP, 512px).
    한 화면에 생성 이미지와 손으로 그린 SVG가 섞이면 보기 카드마다 화풍이 달라
    더 어색해진다. 그래서 그림 문제는 이 목록에 있는 단어로만 낸다. */
 const GENERATED = new Set([
+  // 1차 20종
   "coffee", "tea", "water", "milk", "bread", "sugar", "cup", "rice", "soup", "meat",
   "vegetable", "fruit", "egg", "table", "chair", "door", "phone", "bag", "key", "umbrella",
+  // 2차 45종 (받은 46종 중 meet 제외)
+  "man", "woman", "boy", "girl", "friend", "family", "teacher",
+  "book", "house", "kitchen", "room", "clean", "cook", "dinner", "hot",
+  "morning", "tonight", "weekend", "late", "money", "hospital", "medicine",
+  "movie", "music", "rain", "snow", "station", "ticket", "bus", "map", "street",
+  "left", "right", "flight", "luggage", "passport", "refund", "meeting", "report",
+  "schedule", "deadline", "research", "increase", "reduce", "survey",
 ]);
 
 export const hasArt = (key: string) => GENERATED.has(key);
+
+/* 그림만 보고는 구별이 어려운 쌍. 한 문제의 보기에 같이 내지 않는다.
+   (report·increase·reduce는 모두 막대그래프, weekend·schedule은 둘 다 달력)
+   meet는 그림이 말풍선이라 "이야기하다"로 읽혀 GENERATED에서 뺐다. */
+const LOOKALIKE: [string, string][] = [
+  ["report", "increase"],
+  ["report", "reduce"],
+  ["weekend", "schedule"],
+  ["money", "refund"],
+  ["coffee", "cup"],
+];
+const lookalikeSet = new Set(LOOKALIKE.flatMap(([a, b]) => [`${a}|${b}`, `${b}|${a}`]));
+export const looksAlike = (a: string, b: string) => lookalikeSet.has(`${a}|${b}`);
 
 export function Pictogram({ name, size = 72 }: { name: string; size?: number }) {
   if (GENERATED.has(name)) {
     return (
       <img
         className="pic-img"
-        src={`/assets/pictograms/${name}.png`}
+        src={`/assets/pictograms/${name}.webp`}
         width={size}
         height={size}
         alt=""
