@@ -222,10 +222,15 @@ export function buildLesson(spec: LessonSpec, attempt = 0): Exercise[] {
   const wantRecognition = Math.max(2, target - wantProduction - wantMatch);
 
   // 새 단어(뱃지)는 반드시 남기고, 그림 문제를 글자 문제보다 앞에 둔다
-  const recogSorted = [...recognition].sort((x, y) => {
-    const score = (item: Exercise) => (item.isNew ? 0 : item.kind === "pick-image" ? 1 : 2);
-    return score(x) - score(y);
-  });
+  /* 우선순위(새 단어 → 그림 → 뜻)는 지키되 각 묶음 안에서는 섞는다.
+     정렬만 하고 앞에서 잘라 쓰면 유닛의 앞쪽 단어만 계속 출제된다. */
+  const priority = (item: Exercise) => (item.isNew ? 0 : item.kind === "pick-image" ? 1 : 2);
+  const recogSorted = [0, 1, 2].flatMap((level) =>
+    shuffle(
+      recognition.filter((item) => priority(item) === level),
+      rand,
+    ),
+  );
   const chosenRecognition = recogSorted.slice(0, wantRecognition);
 
   // 이번 레슨에서 새로 배우는 문장을 먼저, 그다음 복습 문장을 담는다
@@ -288,8 +293,9 @@ export function buildLesson(spec: LessonSpec, attempt = 0): Exercise[] {
   const queueA = [...rest];
   const queueB = [...chosenProduction];
   while (queueA.length || queueB.length) {
-    if (queueB.length) mixed.push(queueB.shift()!);
-    if (queueB.length) mixed.push(queueB.shift()!);
+    // 묶이는 개수를 조금씩 바꿔 레슨마다 리듬이 달라지게 한다
+    const run = 1 + Math.floor(rand() * 2);
+    for (let i = 0; i < run && queueB.length; i += 1) mixed.push(queueB.shift()!);
     if (queueA.length) mixed.push(queueA.shift()!);
   }
 

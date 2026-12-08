@@ -62,6 +62,8 @@ export interface State {
   goalXp: number;
   /** unitId → 완료한 노드 수 */
   done: Record<string, number>;
+  /** "unitId:lessonIndex" → 시작한 횟수. 재도전마다 다른 문제가 나오게 하는 시드 */
+  plays: Record<string, number>;
   /** 배치 테스트로 건너뛴 유닛 수(코스 전체 순서 기준) */
   unlockedThrough: number;
   xp: number;
@@ -102,6 +104,7 @@ const initial: State = {
   reason: "",
   goalXp: 20,
   done: {},
+  plays: {},
   unlockedThrough: 0,
   xp: 0,
   gems: 120,
@@ -124,6 +127,7 @@ const initial: State = {
 type Action =
   | { type: "hydrate"; state: Partial<State> }
   | { type: "onboard"; name: string; reason: string; goalXp: number; unlockedThrough: number }
+  | { type: "startLesson"; key: string }
   | { type: "loseHeart" }
   | { type: "finishLesson"; unitId: string; lessonIndex: number; xp: number; perfect: boolean; listens: number; practice: boolean }
   | { type: "buyHearts" }
@@ -183,6 +187,9 @@ function reducer(state: State, action: Action): State {
         done,
       };
     }
+
+    case "startLesson":
+      return { ...state, plays: { ...state.plays, [action.key]: (state.plays[action.key] ?? 0) + 1 } };
 
     case "loseHeart": {
       const base = withRegen(state);
@@ -382,6 +389,7 @@ export function useActions() {
     () => ({
       onboard: (name: string, reason: string, goalXp: number, unlockedThrough: number) =>
         dispatch({ type: "onboard", name, reason, goalXp, unlockedThrough }),
+      startLesson: (key: string) => dispatch({ type: "startLesson", key }),
       loseHeart: () => dispatch({ type: "loseHeart" }),
       finishLesson: (payload: {
         unitId: string;

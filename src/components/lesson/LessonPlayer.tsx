@@ -39,6 +39,15 @@ export function LessonPlayer({ unitId, lessonIndex, practice, onExit, onDone }: 
   const ref = ALL_UNITS.find((entry) => entry.unit.id === unitId);
   const isReview = !!ref && lessonIndex >= ref.unit.lessonCount;
 
+  /* 같은 노드를 다시 풀면 다른 문제가 나오도록 시드를 바꾼다.
+     레슨 도중에는 바뀌면 안 되므로 진입 시점의 값을 고정해 둔다. */
+  const playKey = `${unitId}:${lessonIndex}`;
+  const attemptRef = useRef(state.plays[playKey] ?? 0);
+  useEffect(() => {
+    actions.startLesson(playKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playKey]);
+
   const queue0 = useMemo(() => {
     if (!ref) return [];
     return buildLesson(
@@ -50,7 +59,7 @@ export function LessonPlayer({ unitId, lessonIndex, practice, onExit, onDone }: 
         title: ref.unit.title,
         allowListening: state.settings.listening && canSpeak(),
       },
-      practice ? Math.floor(Date.now() / 60000) % 7 : 0,
+      attemptRef.current + (practice ? 101 : 0),
     );
   }, [ref, unitId, lessonIndex, isReview, practice, state.settings.listening]);
   // canSpeak()는 런타임 내내 바뀌지 않으므로 의존성에 넣지 않는다
