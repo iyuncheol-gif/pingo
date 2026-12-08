@@ -754,9 +754,34 @@ export const PICTOGRAMS: Record<string, Art> = {
   rain, snow, umbrella, money, hospital, medicine, movie, music,
 };
 
-export const hasArt = (key: string) => key in PICTOGRAMS;
+/* 디자인 생성으로 받은 픽토그램(투명 PNG).
+   한 화면에 생성 이미지와 손으로 그린 SVG가 섞이면 보기 카드마다 화풍이 달라
+   더 어색해진다. 그래서 그림 문제는 이 목록에 있는 단어로만 낸다. */
+const GENERATED = new Set([
+  "coffee", "tea", "water", "milk", "bread", "sugar", "cup", "rice", "soup", "meat",
+  "vegetable", "fruit", "egg", "table", "chair", "door", "phone", "bag", "key", "umbrella",
+]);
+
+export const hasArt = (key: string) => GENERATED.has(key);
 
 export function Pictogram({ name, size = 72 }: { name: string; size?: number }) {
+  if (GENERATED.has(name)) {
+    return (
+      <img
+        className="pic-img"
+        src={`/assets/pictograms/${name}.png`}
+        width={size}
+        height={size}
+        alt=""
+        aria-hidden="true"
+        decoding="async"
+        loading="lazy"
+        draggable={false}
+      />
+    );
+  }
+
+  // 아직 생성되지 않은 단어를 위한 대비책
   const draw = PICTOGRAMS[name];
   if (!draw) return null;
   return (

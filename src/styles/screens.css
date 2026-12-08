@@ -1786,3 +1786,11 @@
 .section-head__cando li::before {
   content: "· ";
 }
+
+.pic-img {
+  display: block;
+  width: 100%;
+  max-width: 96px;
+  height: auto;
+  user-select: none;
+}
