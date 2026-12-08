@@ -11,7 +11,7 @@
 import { ALL_UNITS, type Sentence, type Tier, type Word } from "../data/course";
 import { hasArt } from "../art/pictograms";
 import { josa } from "../lib/ko";
-import { hashString, mulberry32, pick, sample, shuffle } from "./rng";
+import { hashString, mulberry32, sample, shuffle } from "./rng";
 import type { Exercise, LessonSpec } from "./types";
 
 interface TierRule {
@@ -259,10 +259,13 @@ export function buildLesson(spec: LessonSpec, attempt = 0): Exercise[] {
   }
 
   /* 듣기는 레슨마다 최소 1개 보장 — 확률만으로는 한 레슨 내내 안 나오는 경우가 잦다 */
+  /* 산출 문제 하나를 "같은 문장"의 듣기로 바꾼다. 다른 문장을 새로 뽑으면
+     이미 낸 문장과 겹쳐 한 레슨에 같은 문장이 두 번 나온다 */
   if (listening && !chosenProduction.some((item) => item.kind === "listen")) {
-    const swapAt = chosenProduction.findIndex((item) => item.kind === "word-bank");
-    const source = swapAt >= 0 ? chosenProduction[swapAt] : null;
-    if (source && source.kind === "word-bank") {
+    const wordBankAt = chosenProduction.findIndex((item) => item.kind === "word-bank");
+    const swapAt = wordBankAt >= 0 ? wordBankAt : 0;
+    const source = chosenProduction[swapAt];
+    if (source && "sentence" in source && source.sentence) {
       const enTokens = tokenize(source.sentence);
       chosenProduction[swapAt] = {
         kind: "listen",
@@ -270,17 +273,6 @@ export function buildLesson(spec: LessonSpec, attempt = 0): Exercise[] {
         tokens: enTokens,
         bank: buildBank(enTokens, tokenPool, rule, rand),
         sentence: source.sentence,
-        isNew: false,
-      };
-    } else if (sentences.length > 0 && chosenProduction.length > 0) {
-      const sentence = pick(sentences, rand);
-      const enTokens = tokenize(sentence);
-      chosenProduction[0] = {
-        kind: "listen",
-        id: nextId(),
-        tokens: enTokens,
-        bank: buildBank(enTokens, tokenPool, rule, rand),
-        sentence,
         isNew: false,
       };
     }
