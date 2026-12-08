@@ -84,16 +84,42 @@ export function buildLesson(spec: LessonSpec, attempt = 0): Exercise[] {
     : { ...base, listenRate: 0, typeRate: Math.min(0.6, base.typeRate + base.listenRate) };
   const rand = mulberry32(hashString(`${spec.unitId}:${spec.lessonIndex}:${attempt}`));
 
-  /* 이번 레슨에서 "새로 배우는" 재료와, 같은 유닛에서 이미 지나온 복습 재료를 나눈다.
-     복습 재료까지 풀에 넣어야 한 레슨 안에서 같은 문장이 반복되지 않는다. */
+  /* 재료를 셋으로 나눈다.
+     - 이번 레슨에서 새로 배우는 것
+     - 바로 앞 레슨에서 배운 것(recent) — 복습은 여기서 먼저 꺼낸다
+     - 그보다 오래된 것(older) — 칸이 남을 때만
+     지나온 재료 전체에서 무작위로 뽑으면 유닛의 첫 문장·첫 단어가
+     레슨마다 계속 나와 "같은 문제만 반복된다"는 인상을 준다.
+     유닛의 첫 레슨은 앞 유닛 마지막 레슨의 재료로 복습한다. */
+  const lessonOwn = <T,>(list: T[], index: number, count: number) =>
+    partition(list, index, count).own;
   const wordSplit = partition(unit.words, spec.lessonIndex, unit.lessonCount);
   const sentenceSplit = partition(unit.sentences, spec.lessonIndex, unit.lessonCount);
 
   const words = spec.isReview ? unit.words : wordSplit.own;
-  const reviewWords = spec.isReview ? [] : wordSplit.earlier;
   const newSentences = spec.isReview ? unit.sentences : sentenceSplit.own;
-  const reviewSentences = spec.isReview ? [] : sentenceSplit.earlier;
-  const sentences = [...newSentences, ...reviewSentences];
+
+  let recentWords: Word[] = [];
+  let olderWords: Word[] = [];
+  let recentSentences: Sentence[] = [];
+  let olderSentences: Sentence[] = [];
+  if (!spec.isReview && spec.lessonIndex > 0) {
+    recentWords = lessonOwn(unit.words, spec.lessonIndex - 1, unit.lessonCount);
+    recentSentences = lessonOwn(unit.sentences, spec.lessonIndex - 1, unit.lessonCount);
+    olderWords = wordSplit.earlier.filter((w) => !recentWords.includes(w));
+    olderSentences = sentenceSplit.earlier.filter((s) => !recentSentences.includes(s));
+  } else if (!spec.isReview) {
+    const prev = ALL_UNITS[ALL_UNITS.indexOf(ref) - 1]?.unit;
+    if (prev) {
+      const last = prev.lessonCount - 1;
+      recentWords = lessonOwn(prev.words, last, prev.lessonCount);
+      recentSentences = lessonOwn(prev.sentences, last, prev.lessonCount);
+      olderWords = lessonOwn(prev.words, last - 1, prev.lessonCount);
+      olderSentences = lessonOwn(prev.sentences, last - 1, prev.lessonCount);
+    }
+  }
+  const reviewWords = [...recentWords, ...olderWords];
+  const sentences = [...newSentences, ...recentSentences, ...olderSentences];
 
   const outsideWords = distractorPool([...words, ...reviewWords], effectiveTier);
   const sentencePool = ALL_UNITS.filter((entry) => entry.section.tier <= effectiveTier).flatMap(
@@ -106,30 +132,28 @@ export function buildLesson(spec: LessonSpec, attempt = 0): Exercise[] {
   let seq = 0;
   const nextId = () => `${spec.unitId}-${spec.lessonIndex}-${seq++}`;
 
-  /* --- 1) 단어 익히기 --- */
-  const artWords = words.filter((w) => hasArt(w.en));
+  /* --- 1) 단어 문제 후보 ---
+     단어마다 낼 수 있는 형태(그림 / 영→한 / 한→영)를 만들어 두기만 한다.
+     4)에서 "단어당 하나씩" 먼저 고르고, 칸이 남을 때만 두 번째 형태를 쓴다.
+     예전에는 새 단어를 무조건 양방향으로 내서 9문제 중 6문제가
+     같은 세 단어를 묻는 레슨이 나왔다. */
   const artPool = outsideWords.filter((w) => hasArt(w.en));
 
-  artWords.forEach((word, index) => {
-    const decoys = sample(
-      artPool.filter((other) => !looksAlike(word.en, other.en)),
-      rule.choices - 1,
+  const imageQuestion = (word: Word, isNew: boolean): Exercise => ({
+    kind: "pick-image",
+    id: nextId(),
+    prompt: `다음 중 '${word.ko}'${josa(word.ko, "은는")} 어느 것인가요?`,
+    answer: word,
+    choices: shuffle(
+      [word, ...sample(artPool.filter((other) => !looksAlike(word.en, other.en)), rule.choices - 1, rand)],
       rand,
-    );
-    items.push({
-      kind: "pick-image",
-      id: nextId(),
-      prompt: `다음 중 '${word.ko}'${josa(word.ko, "은는")} 어느 것인가요?`,
-      answer: word,
-      choices: shuffle([word, ...decoys], rand),
-      isNew: index < 2 && !spec.isReview && spec.lessonIndex === 0,
-    });
+    ),
+    isNew,
   });
 
-  /** 뜻 고르기 — 방향(영→한 / 한→영)을 따로 출제해 인지 문제 수를 확보한다 */
-  const pushPickWord = (word: Word, askKorean: boolean, isNew: boolean) => {
+  const wordQuestion = (word: Word, askKorean: boolean, isNew: boolean): Exercise => {
     const decoys = sample(outsideWords, rule.choices - 1, rand);
-    items.push({
+    return {
       kind: "pick-word",
       id: nextId(),
       prompt: askKorean
@@ -142,16 +166,33 @@ export function buildLesson(spec: LessonSpec, attempt = 0): Exercise[] {
         rand,
       ),
       isNew,
-    });
+    };
   };
 
-  // 새로 배우는 단어는 양방향으로, 이미 지나온 단어는 한 방향으로
-  words.forEach((word, index) => {
-    const markNew = index < 2 && !spec.isReview && spec.lessonIndex === 0 && artWords.length === 0;
-    pushPickWord(word, true, markNew);
-    pushPickWord(word, false, false);
-  });
-  reviewWords.forEach((word) => pushPickWord(word, rand() > 0.5, false));
+  /** 새 단어는 그림 → 뜻 → 영어 순서로 익히고, 복습 단어는 형태를 섞는다 */
+  const formsOf = (word: Word, fresh: boolean, isNew: boolean): Exercise[] => {
+    const forms = [
+      ...(hasArt(word.en) ? [imageQuestion(word, isNew)] : []),
+      wordQuestion(word, true, isNew && !hasArt(word.en)),
+      wordQuestion(word, false, false),
+    ];
+    return fresh ? forms : shuffle(forms, rand).map((form) => ({ ...form, isNew: false }));
+  };
+
+  const isFirstLesson = !spec.isReview && spec.lessonIndex === 0;
+  const newGroups = words.map((word, index) =>
+    formsOf(word, !spec.isReview, isFirstLesson && index < 2),
+  );
+  const wordGroups = [
+    ...(spec.isReview ? shuffle(newGroups, rand) : newGroups),
+    ...shuffle(recentWords, rand).map((word) => formsOf(word, false, false)),
+    ...shuffle(olderWords, rand).map((word) => formsOf(word, false, false)),
+  ];
+  /* 1순위: 모든 단어의 첫 형태 → 2순위: 두 번째 형태 → … */
+  const recognitionQueue: Exercise[] = [];
+  for (let round = 0; round < 3; round += 1) {
+    for (const forms of wordGroups) if (forms[round]) recognitionQueue.push(forms[round]);
+  }
 
   /* --- 2) 문장 다루기 — 문장 하나당 문제 하나. 같은 문장이 여러 번 나오지 않게 한다 --- */
   sentences.forEach((sentence) => {
@@ -210,9 +251,6 @@ export function buildLesson(spec: LessonSpec, attempt = 0): Exercise[] {
      인지(고르기) / 산출(쓰기·듣기) / 짝맞추기에 각각 몫을 배정한다. --- */
   const target = spec.isReview ? REVIEW_LENGTH : NORMAL_LENGTH;
 
-  const recognition = items.filter(
-    (item) => item.kind === "pick-image" || item.kind === "pick-word",
-  );
   const production = items.filter(
     (item) => item.kind === "word-bank" || item.kind === "listen" || item.kind === "type-in",
   );
@@ -225,40 +263,33 @@ export function buildLesson(spec: LessonSpec, attempt = 0): Exercise[] {
   );
   const wantRecognition = Math.max(2, target - wantProduction - wantMatch);
 
-  // 새 단어(뱃지)는 반드시 남기고, 그림 문제를 글자 문제보다 앞에 둔다
-  /* 우선순위(새 단어 → 그림 → 뜻)는 지키되 각 묶음 안에서는 섞는다.
-     정렬만 하고 앞에서 잘라 쓰면 유닛의 앞쪽 단어만 계속 출제된다. */
-  const priority = (item: Exercise) => (item.isNew ? 0 : item.kind === "pick-image" ? 1 : 2);
-  const recogSorted = [0, 1, 2].flatMap((level) =>
-    shuffle(
-      recognition.filter((item) => priority(item) === level),
-      rand,
-    ),
-  );
-  const chosenRecognition = recogSorted.slice(0, wantRecognition);
+  // 단어당 하나씩 먼저 — 새 단어(뱃지)가 큐 맨 앞이라 반드시 남는다
+  const chosenRecognition = recognitionQueue.slice(0, wantRecognition);
 
-  // 이번 레슨에서 새로 배우는 문장을 먼저, 그다음 복습 문장을 담는다
-  const freshKeys = new Set(newSentences.map((item) => item.en));
+  // 새 문장 → 바로 앞 레슨 문장 → 오래된 문장 순으로 담는다
   const sentenceOf = (item: Exercise) =>
     "sentence" in item && item.sentence ? item.sentence.en : "";
-  const fresh = shuffle(
-    production.filter((item) => freshKeys.has(sentenceOf(item))),
-    rand,
-  );
-  const revisit = shuffle(
-    production.filter((item) => !freshKeys.has(sentenceOf(item))),
-    rand,
-  );
-  const chosenProduction: Exercise[] = [...fresh, ...revisit].slice(0, wantProduction);
+  const fromList = (list: Sentence[]) => {
+    const keys = new Set(list.map((s) => s.en));
+    return shuffle(
+      production.filter((item) => keys.has(sentenceOf(item))),
+      rand,
+    );
+  };
+  const chosenProduction: Exercise[] = [
+    ...fromList(newSentences),
+    ...fromList(recentSentences),
+    ...fromList(olderSentences),
+  ].slice(0, wantProduction);
 
   /* 문장이 모자라 칸을 못 채우면 같은 문장을 또 내지 말고
-     인지 문제를 더 넣는다 — 같은 문장 반복이 가장 큰 불만이었다 */
+     인지 문제를 더 넣는다 — 큐 순서상 아직 안 물은 단어가 먼저 나온다 */
   let spare = wantRecognition;
   while (
     chosenRecognition.length + chosenProduction.length + wantMatch < target &&
-    spare < recogSorted.length
+    spare < recognitionQueue.length
   ) {
-    chosenRecognition.push(recogSorted[spare]);
+    chosenRecognition.push(recognitionQueue[spare]);
     spare += 1;
   }
 
@@ -295,7 +326,33 @@ export function buildLesson(spec: LessonSpec, attempt = 0): Exercise[] {
     if (queueA.length) mixed.push(queueA.shift()!);
   }
 
-  return [...warmup, ...matching.slice(0, wantMatch), ...mixed].slice(0, target);
+  return spreadOut([...warmup, ...matching.slice(0, wantMatch), ...mixed].slice(0, target));
+}
+
+/** 문제가 묻는 대상 — 단어 문제는 영어 단어, 문장 문제는 영어 문장 */
+const subjectOf = (item: Exercise): string | null => {
+  if (item.kind === "pick-image") return item.answer.en;
+  if (item.kind === "pick-word") return item.promptEn ?? item.answer;
+  if (item.kind === "match") return null;
+  return item.sentence.en;
+};
+
+/** 같은 대상을 묻는 문제가 바로 이어 나오지 않게 뒤쪽 문제와 자리를 바꾼다 */
+function spreadOut(list: Exercise[]): Exercise[] {
+  const out = [...list];
+  for (let i = 1; i < out.length; i += 1) {
+    const before = subjectOf(out[i - 1]);
+    if (!before || subjectOf(out[i]) !== before) continue;
+    const swapWith = out.findIndex(
+      (item, k) =>
+        k > i &&
+        subjectOf(item) !== before &&
+        (k + 1 >= out.length || subjectOf(out[k + 1]) !== subjectOf(out[i])) &&
+        (k - 1 === i || subjectOf(out[k - 1]) !== subjectOf(out[i])),
+    );
+    if (swapWith > 0) [out[i], out[swapWith]] = [out[swapWith], out[i]];
+  }
+  return out;
 }
 
 /* ---------------- 채점 ---------------- */
