@@ -48,11 +48,6 @@ export function PathMap({ onStart }: Props) {
                 </span>
                 <h2 className="t-title">{section.title}</h2>
                 <p className="t-cap">{section.blurb}</p>
-                <ul className="section-head__cando">
-                  {section.canDo.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
               </div>
               {(sectionDone || !sectionOpen) && (
                 <span className={`section-head__state ${sectionDone ? "is-done" : "is-locked"}`}>
@@ -67,6 +62,8 @@ export function PathMap({ onStart }: Props) {
                 startIndex={startIndexOf(entry.unit.id)}
                 unit={entry.unit}
                 cefr={entry.section.cefr}
+                sectionTitle={entry.section.title}
+                sectionCanDo={entry.section.canDo}
                 hue={entry.unit.hue}
                 done={entry.done}
                 unlocked={entry.unlocked}
@@ -95,6 +92,8 @@ interface UnitProps {
   startIndex: number;
   unit: Unit;
   cefr: string;
+  sectionTitle: string;
+  sectionCanDo: string[];
   hue: string;
   done: number;
   unlocked: boolean;
@@ -111,6 +110,8 @@ function UnitBlock({
   startIndex,
   unit,
   cefr,
+  sectionTitle,
+  sectionCanDo,
   hue,
   done,
   unlocked,
@@ -171,6 +172,13 @@ function UnitBlock({
                 <strong className="t-en">{sentence.en}</strong>
                 <span>{sentence.ko}</span>
               </li>
+            ))}
+          </ul>
+
+          <h3 className="guide__h">{sectionTitle} 과정 목표</h3>
+          <ul className="guide__cando-list">
+            {sectionCanDo.map((item) => (
+              <li key={item}>{item}</li>
             ))}
           </ul>
 

@@ -198,8 +198,8 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 16px 20px;
-  margin-bottom: 22px;
+  padding: 12px 18px;
+  margin-bottom: 20px;
   border-radius: var(--r-lg);
   background: var(--hue);
   color: #fff;
@@ -1773,19 +1773,7 @@
 .guide__examples span {
   color: var(--muted);
 }
-.section-head__cando {
-  display: grid;
-  gap: 2px;
-  margin-top: 8px;
-}
-.section-head__cando li {
-  font-size: 12px;
-  font-weight: 600;
-  opacity: 0.85;
-}
-.section-head__cando li::before {
-  content: "· ";
-}
+
 
 .pic-img {
   display: block;
@@ -1793,4 +1781,27 @@
   max-width: 96px;
   height: auto;
   user-select: none;
+}
+
+.guide__cando-list {
+  display: grid;
+  gap: 6px;
+}
+.guide__cando-list li {
+  position: relative;
+  padding-left: 16px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.guide__cando-list li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 8px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--brand);
 }
