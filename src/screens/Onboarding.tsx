@@ -31,8 +31,9 @@ const LEVELS = [
   { id: 4, label: "대부분의 주제를 깊이 다룰 수 있어요", bars: 5 },
 ];
 
-/** 실력 선택만으로 추천되는 시작 유닛 수 */
-const LEVEL_SKIP = [0, 1, 3, 6, 8];
+/** 실력 선택 → 건너뛸 유닛 수. 각 CEFR 섹션의 경계에 맞춘다.
+    A1 8유닛(0~7) · A2 8유닛(8~15) · B1 5유닛(16~20) · B2 5유닛(21~25) */
+const LEVEL_SKIP = [0, 2, 8, 16, 21];
 
 type Step = "hello" | "reason" | "goal" | "level" | "entry" | "name" | "placement";
 

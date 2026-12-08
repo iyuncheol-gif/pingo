@@ -551,6 +551,195 @@ const survey: Art = () => (
   </>
 );
 
+
+/* ---------------- 음식 (A1 u12) ---------------- */
+
+const rice: Art = () => (
+  <>
+    <Ground rx={17} />
+    <path d="M14 30c0-7 8-10 18-10s18 3 18 10l-3 14a6 6 0 0 1-6 5H23a6 6 0 0 1-6-5z" fill="var(--a-paper)" />
+    <path d="M14 30c0-7 8-10 18-10s18 3 18 10z" fill="var(--a-paper-2)" />
+    <path d="M22 24c3-3 7-4 10-4M28 20c4 0 7 1 10 3" stroke="var(--a-ink-2)" strokeWidth="2" strokeLinecap="round" opacity=".35" />
+    <rect x="12" y="46" width="40" height="5" rx="2.5" fill="var(--a-blue-l)" />
+  </>
+);
+
+const soup: Art = () => (
+  <>
+    <Ground rx={18} />
+    <path d="M12 30h40l-4 14a8 8 0 0 1-8 6H24a8 8 0 0 1-8-6z" fill="var(--a-paper)" />
+    <ellipse cx="32" cy="31" rx="20" ry="5" fill="var(--a-clay)" />
+    <path d="M24 20c0-4 3-4 3-8M34 20c0-4 3-4 3-8" stroke="var(--a-ink-2)" strokeWidth="2.4" fill="none" strokeLinecap="round" opacity=".5" />
+    <path d="M8 36h6M50 36h6" stroke="var(--a-paper-2)" strokeWidth="3.4" strokeLinecap="round" />
+  </>
+);
+
+const meat: Art = () => (
+  <>
+    <Ground rx={17} />
+    <path d="M16 34c0-9 8-15 18-15s14 6 14 13-6 15-16 15-16-5-16-13z" fill="var(--a-clay)" />
+    <path d="M24 32c0-5 5-8 10-8s8 3 8 7-4 8-9 8-9-3-9-7z" fill="var(--a-rose)" opacity=".55" />
+    <path d="M44 42l10 8" stroke="var(--a-paper-2)" strokeWidth="6" strokeLinecap="round" />
+  </>
+);
+
+const vegetable: Art = () => (
+  <>
+    <Ground rx={16} />
+    <path d="M32 20c10 0 16 7 16 16s-7 14-16 14-16-5-16-14 6-16 16-16z" fill="var(--a-green)" />
+    <path d="M32 20c-4-5-2-10 2-12 2 4 2 8-2 12z" fill="var(--a-green-l)" />
+    <path d="M26 30c-2 6-2 12 1 16" stroke="var(--a-green-l)" strokeWidth="3" fill="none" strokeLinecap="round" />
+  </>
+);
+
+const fruit: Art = () => (
+  <>
+    <Ground rx={15} />
+    <path d="M32 22c9 0 15 7 15 16s-7 14-15 14-15-5-15-14 6-16 15-16z" fill="var(--a-rose)" />
+    <path d="M32 22c0-5 3-8 7-9-1 5-3 8-7 9z" fill="var(--a-green)" />
+    <path d="M24 32c-2 4-2 8 0 11" stroke="var(--a-paper)" strokeWidth="3" fill="none" strokeLinecap="round" opacity=".5" />
+  </>
+);
+
+const egg: Art = () => (
+  <>
+    <Ground rx={16} />
+    <path d="M32 14c9 0 15 13 15 22a15 14 0 0 1-30 0c0-9 6-22 15-22z" fill="var(--a-paper)" />
+    <ellipse cx="32" cy="38" rx="8" ry="7" fill="var(--a-gold)" />
+  </>
+);
+
+/* ---------------- 집 안 물건 (A1 u13) ---------------- */
+
+const table: Art = () => (
+  <>
+    <Ground rx={19} />
+    <rect x="8" y="24" width="48" height="7" rx="3.5" fill="var(--a-brown)" />
+    <path d="M14 31v18M50 31v18" stroke="var(--a-brown)" strokeWidth="5" strokeLinecap="round" />
+  </>
+);
+
+const chair: Art = () => (
+  <>
+    <Ground rx={15} />
+    <rect x="20" y="10" width="24" height="22" rx="4" fill="var(--a-violet)" />
+    <rect x="16" y="32" width="32" height="7" rx="3.5" fill="var(--a-violet-d)" />
+    <path d="M21 39v12M43 39v12" stroke="var(--a-brown)" strokeWidth="4.5" strokeLinecap="round" />
+  </>
+);
+
+const door: Art = () => (
+  <>
+    <Ground rx={16} />
+    <rect x="18" y="8" width="28" height="44" rx="3" fill="var(--a-brown)" />
+    <rect x="23" y="13" width="18" height="16" rx="2" fill="var(--a-cream)" opacity=".5" />
+    <circle cx="40" cy="36" r="3" fill="var(--a-gold)" />
+  </>
+);
+
+const phone: Art = () => (
+  <>
+    <Ground rx={13} />
+    <rect x="20" y="6" width="24" height="46" rx="5" fill="var(--a-ink)" />
+    <rect x="23" y="12" width="18" height="32" rx="2" fill="var(--a-blue-l)" />
+    <circle cx="32" cy="48" r="2" fill="var(--a-paper-2)" />
+  </>
+);
+
+const bag: Art = () => (
+  <>
+    <Ground rx={17} />
+    <path d="M14 24h36l-3 24a5 5 0 0 1-5 4H22a5 5 0 0 1-5-4z" fill="var(--a-rose)" />
+    <path d="M24 24v-5a8 8 0 0 1 16 0v5" fill="none" stroke="var(--a-ink-2)" strokeWidth="3" strokeLinecap="round" />
+    <rect x="26" y="32" width="12" height="5" rx="2.5" fill="var(--a-paper)" opacity=".7" />
+  </>
+);
+
+const key: Art = () => (
+  <>
+    <Ground rx={14} />
+    <circle cx="22" cy="28" r="11" fill="none" stroke="var(--a-gold)" strokeWidth="6" />
+    <path d="M31 32l20 12M44 40l-3 6M38 36l-3 6" stroke="var(--a-gold)" strokeWidth="5" strokeLinecap="round" />
+  </>
+);
+
+/* ---------------- 날씨 (A1 u14) ---------------- */
+
+const rain: Art = () => (
+  <>
+    <path d="M20 28a10 10 0 0 1 19-4 8 8 0 0 1 1 16H22a9 9 0 0 1-2-12z" fill="var(--a-paper-2)" />
+    <path d="M22 46l-3 8M32 46l-3 8M42 46l-3 8" stroke="var(--a-blue)" strokeWidth="4" strokeLinecap="round" />
+  </>
+);
+
+const snow: Art = () => (
+  <>
+    <path d="M20 26a10 10 0 0 1 19-4 8 8 0 0 1 1 16H22a9 9 0 0 1-2-12z" fill="var(--a-paper-2)" />
+    <circle cx="21" cy="48" r="3.4" fill="var(--a-blue-l)" />
+    <circle cx="32" cy="52" r="3.4" fill="var(--a-blue-l)" />
+    <circle cx="43" cy="48" r="3.4" fill="var(--a-blue-l)" />
+  </>
+);
+
+const umbrella: Art = () => (
+  <>
+    <Ground rx={14} />
+    <path d="M8 32a24 20 0 0 1 48 0z" fill="var(--a-rose)" />
+    <path d="M24 32a8 20 0 0 1 16 0z" fill="var(--a-paper)" opacity=".4" />
+    <path d="M32 32v16a6 6 0 0 0 10 4" stroke="var(--a-ink-2)" strokeWidth="3.4" fill="none" strokeLinecap="round" />
+  </>
+);
+
+/* ---------------- 쇼핑 · 건강 · 여가 ---------------- */
+
+const money: Art = () => (
+  <>
+    <Ground rx={18} />
+    <rect x="8" y="20" width="48" height="26" rx="4" fill="var(--a-green)" />
+    <circle cx="32" cy="33" r="8" fill="var(--a-green-l)" />
+    <path d="M32 28v10M29 31h5a2.4 2.4 0 0 1 0 5h-4a2.4 2.4 0 0 0 0 5h5" stroke="var(--a-green)" strokeWidth="2" fill="none" strokeLinecap="round" />
+    <path d="M16 26h4M44 40h4" stroke="var(--a-green-l)" strokeWidth="3" strokeLinecap="round" />
+  </>
+);
+
+const hospital: Art = () => (
+  <>
+    <Ground rx={20} />
+    <rect x="12" y="16" width="40" height="34" rx="4" fill="var(--a-paper)" />
+    <rect x="12" y="16" width="40" height="8" rx="4" fill="var(--a-rose)" />
+    <path d="M32 30v14M25 37h14" stroke="var(--a-rose)" strokeWidth="5" strokeLinecap="round" />
+  </>
+);
+
+const medicine: Art = () => (
+  <>
+    <Ground rx={16} />
+    <rect x="12" y="26" width="26" height="14" rx="7" fill="var(--a-rose)" transform="rotate(-20 25 33)" />
+    <rect x="25" y="26" width="13" height="14" rx="0" fill="var(--a-paper)" transform="rotate(-20 31 33)" />
+    <circle cx="46" cy="40" r="9" fill="var(--a-blue)" />
+    <path d="M46 35v10M41 40h10" stroke="var(--a-paper)" strokeWidth="2.6" strokeLinecap="round" />
+  </>
+);
+
+const movie: Art = () => (
+  <>
+    <Ground rx={19} />
+    <rect x="10" y="24" width="44" height="26" rx="4" fill="var(--a-ink)" />
+    <path d="M10 18l44-6 2 8-44 6z" fill="var(--a-ink-2)" />
+    <path d="M18 14l4 8M30 12l4 8M42 10l4 8" stroke="var(--a-paper)" strokeWidth="2.6" />
+    <rect x="16" y="30" width="32" height="14" rx="2" fill="var(--a-blue-l)" opacity=".55" />
+  </>
+);
+
+const music: Art = () => (
+  <>
+    <Ground rx={16} />
+    <path d="M26 44V16l22-5v28" fill="none" stroke="var(--a-violet)" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+    <circle cx="21" cy="45" r="7" fill="var(--a-violet)" />
+    <circle cx="43" cy="40" r="7" fill="var(--a-violet)" />
+  </>
+);
+
 export const PICTOGRAMS: Record<string, Art> = {
   coffee, tea, water, milk, bread, sugar, cup, hot, dinner,
   man, woman, boy, girl, friend, teacher, family, book,
@@ -560,6 +749,9 @@ export const PICTOGRAMS: Record<string, Art> = {
   flight, luggage, passport, refund,
   meeting, report, schedule, deadline,
   research, increase, reduce, survey,
+  rice, soup, meat, vegetable, fruit, egg,
+  table, chair, door, phone, bag, key,
+  rain, snow, umbrella, money, hospital, medicine, movie, music,
 };
 
 export const hasArt = (key: string) => key in PICTOGRAMS;

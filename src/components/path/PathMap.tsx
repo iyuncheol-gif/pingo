@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { ALL_UNITS, SECTIONS, TIER_LABEL, nodeCount, type Unit } from "../../data/course";
 import { useCourseProgress, useStore } from "../../state/store";
-import { Button } from "../ui";
-import { IconCheck, IconCrown, IconLock, IconQuest } from "../../art/brand";
+import { Button, Modal } from "../ui";
+import { useState as useReactState } from "react";
+import { IconBook, IconCheck, IconCrown, IconLock, IconQuest } from "../../art/brand";
 
 interface Props {
   onStart: (unitId: string, lessonIndex: number, practice: boolean) => void;
@@ -47,6 +48,11 @@ export function PathMap({ onStart }: Props) {
                 </span>
                 <h2 className="t-title">{section.title}</h2>
                 <p className="t-cap">{section.blurb}</p>
+                <ul className="section-head__cando">
+                  {section.canDo.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
               </div>
               {(sectionDone || !sectionOpen) && (
                 <span className={`section-head__state ${sectionDone ? "is-done" : "is-locked"}`}>
@@ -60,6 +66,7 @@ export function PathMap({ onStart }: Props) {
                 key={entry.unit.id}
                 startIndex={startIndexOf(entry.unit.id)}
                 unit={entry.unit}
+                cefr={entry.section.cefr}
                 hue={entry.unit.hue}
                 done={entry.done}
                 unlocked={entry.unlocked}
@@ -87,6 +94,7 @@ export function PathMap({ onStart }: Props) {
 interface UnitProps {
   startIndex: number;
   unit: Unit;
+  cefr: string;
   hue: string;
   done: number;
   unlocked: boolean;
@@ -102,6 +110,7 @@ interface UnitProps {
 function UnitBlock({
   startIndex,
   unit,
+  cefr,
   hue,
   done,
   unlocked,
@@ -113,6 +122,7 @@ function UnitBlock({
   currentRef,
 }: UnitProps) {
   const total = nodeCount(unit);
+  const [guide, setGuide] = useReactState(false);
   return (
     <div className="unit" style={{ ["--hue" as string]: hue }}>
       <div className={`unit__banner ${unlocked ? "" : "is-locked"}`}>
@@ -123,7 +133,52 @@ function UnitBlock({
         <span className="unit__count">
           {Math.min(done, total)}/{total}
         </span>
+        {unlocked && (
+          <button
+            type="button"
+            className="unit__guide"
+            onClick={() => setGuide(true)}
+            aria-label={`${unit.title} 가이드북 열기`}
+          >
+            <IconBook size={18} />
+          </button>
+        )}
       </div>
+
+      <Modal open={guide} onClose={() => setGuide(false)}>
+        <div className="guide">
+          <span className="guide__cefr">{cefr} · {unit.title}</span>
+          <h2 className="t-title">이 유닛을 마치면</h2>
+          <p className="guide__cando">{unit.canDo}</p>
+
+          <h3 className="guide__h">배우는 문법</h3>
+          <p className="guide__grammar">{unit.grammar}</p>
+
+          <h3 className="guide__h">핵심 단어</h3>
+          <ul className="guide__words">
+            {unit.words.map((word) => (
+              <li key={word.en}>
+                <strong className="t-en">{word.en}</strong>
+                <span>{word.ko}</span>
+              </li>
+            ))}
+          </ul>
+
+          <h3 className="guide__h">예문</h3>
+          <ul className="guide__examples">
+            {unit.sentences.slice(0, 3).map((sentence) => (
+              <li key={sentence.en}>
+                <strong className="t-en">{sentence.en}</strong>
+                <span>{sentence.ko}</span>
+              </li>
+            ))}
+          </ul>
+
+          <Button block style={{ marginTop: 18 }} onClick={() => setGuide(false)}>
+            닫기
+          </Button>
+        </div>
+      </Modal>
 
       <ol className="nodes">
         {Array.from({ length: total }).map((_, index) => {
