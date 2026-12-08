@@ -298,35 +298,101 @@ export function buildLesson(spec: LessonSpec, attempt = 0): Exercise[] {
 
 /* ---------------- 채점 ---------------- */
 
-export const normalize = (value: string) =>
-  value
-    .toLowerCase()
-    .replace(/[.,?!'"’“”]/g, "")
+/* ---------------- 채점 ----------------
+
+   듀오링고의 채점 관용을 맞춘다.
+   - 축약형과 원형을 같은 답으로 본다 ("I'm" = "I am")
+   - 한두 글자 오타는 정답으로 치되 철자를 짚어 준다
+   아주 조금만 틀려도 하트를 깎으면 학습이 아니라 받아쓰기 시험이 된다. */
+
+const CONTRACTIONS: [RegExp, string][] = [
+  [/\bi'm\b/g, "i am"],
+  [/\b(he|she|it|that|what|who|there|here)'s\b/g, "$1 is"],
+  [/\b(you|we|they)'re\b/g, "$1 are"],
+  [/\b(i|you|we|they)'ve\b/g, "$1 have"],
+  [/\b(i|you|he|she|we|they)'ll\b/g, "$1 will"],
+  [/\b(i|you|he|she|we|they)'d\b/g, "$1 would"],
+  [/\blet's\b/g, "let us"],
+  [/\bcan't\b/g, "can not"],
+  [/\bwon't\b/g, "will not"],
+  [/\bn't\b/g, " not"],
+];
+
+export const normalize = (value: string) => {
+  let text = value.toLowerCase().replace(/[’‘`]/g, "'");
+  for (const [pattern, replacement] of CONTRACTIONS) text = text.replace(pattern, replacement);
+  return text
+    .replace(/[.,?!"“”']/g, "")
     .replace(/\s+/g, " ")
     .trim();
+};
 
-export function grade(exercise: Exercise, response: unknown): boolean {
+/** 두 문자열의 편집 거리 (오타 허용 판정용) */
+function distance(a: string, b: string): number {
+  if (a === b) return 0;
+  if (Math.abs(a.length - b.length) > 2) return 99;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j += 1) {
+      row[j] = Math.min(
+        prev[j] + 1,
+        row[j - 1] + 1,
+        prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+    }
+    prev = row;
+  }
+  return prev[b.length];
+}
+
+/** 길이에 비례한 오타 허용치 — 짧은 답은 엄격하게 본다 */
+const typoBudget = (length: number) => (length >= 18 ? 2 : length >= 6 ? 1 : 0);
+
+export type Verdict = "ok" | "typo" | "no";
+
+const compare = (expected: string, given: string): Verdict => {
+  const want = normalize(expected);
+  const got = normalize(given);
+  if (want === got) return "ok";
+  const budget = typoBudget(want.length);
+  return budget > 0 && distance(want, got) <= budget ? "typo" : "no";
+};
+
+export function gradeAnswer(exercise: Exercise, response: unknown): Verdict {
   switch (exercise.kind) {
     case "pick-image":
-      return typeof response === "string" && response === exercise.answer.en;
+      return typeof response === "string" && response === exercise.answer.en ? "ok" : "no";
     case "pick-word":
-      return typeof response === "string" && normalize(response) === normalize(exercise.answer);
+      return typeof response === "string" && normalize(response) === normalize(exercise.answer)
+        ? "ok"
+        : "no";
     case "word-bank":
     case "listen": {
-      if (!Array.isArray(response)) return false;
-      return normalize(response.join(" ")) === normalize(exercise.tokens.join(" "));
+      // 타일을 고르는 문제라 오타가 날 수 없다 — 순서만 본다
+      if (!Array.isArray(response)) return "no";
+      return normalize(response.join(" ")) === normalize(exercise.tokens.join(" ")) ? "ok" : "no";
     }
-    case "type-in":
-      return (
-        typeof response === "string" &&
-        exercise.accept.some((candidate) => normalize(candidate) === normalize(response))
-      );
+    case "type-in": {
+      if (typeof response !== "string") return "no";
+      let best: Verdict = "no";
+      for (const candidate of exercise.accept) {
+        const verdict = compare(candidate, response);
+        if (verdict === "ok") return "ok";
+        if (verdict === "typo") best = "typo";
+      }
+      return best;
+    }
     case "match":
-      return response === true;
+      return response === true ? "ok" : "no";
     default:
-      return false;
+      return "no";
   }
 }
+
+/** 정답 여부만 필요할 때 */
+export const grade = (exercise: Exercise, response: unknown) =>
+  gradeAnswer(exercise, response) !== "no";
 
 export function answerText(exercise: Exercise): string {
   switch (exercise.kind) {

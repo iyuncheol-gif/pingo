@@ -86,6 +86,8 @@ function PickWord({ exercise, response, onChange, locked, verdict }: ExercisePro
 function WordBank({ exercise, response, onChange, locked, verdict }: ExerciseProps) {
   if (exercise.kind !== "word-bank" && exercise.kind !== "listen") return null;
   const picked = Array.isArray(response) ? response : [];
+  // 타일이 영어일 때만 눌러서 발음을 들을 수 있게 한다
+  const spoken = exercise.kind === "listen" || exercise.direction === "ko->en";
 
   // 같은 단어가 여러 번 나와도 각각 선택되도록 인덱스로 소비 상태를 관리
   const spent = useMemo(() => {
@@ -128,7 +130,10 @@ function WordBank({ exercise, response, onChange, locked, verdict }: ExercisePro
             type="button"
             className={`tile ${spent[index] ? "is-spent" : ""}`}
             disabled={locked || spent[index]}
-            onClick={() => onChange([...picked, token])}
+            onClick={() => {
+              if (spoken) void speak(token);
+              onChange([...picked, token]);
+            }}
           >
             {token}
           </button>

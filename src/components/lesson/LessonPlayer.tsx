@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ALL_UNITS, nodeCount } from "../../data/course";
-import { answerText, buildLesson, grade, promptLabel } from "../../engine/generate";
+import { answerText, buildLesson, gradeAnswer, promptLabel } from "../../engine/generate";
 import type { Exercise } from "../../engine/types";
 import { MAX_HEARTS, formatCountdown, heartsReadyIn, useActions, useStore } from "../../state/store";
 import { canSpeak, primeSpeech, sfx, speak } from "../../lib/speech";
@@ -59,6 +59,7 @@ export function LessonPlayer({ unitId, lessonIndex, practice, onExit, onDone }: 
   const [cursor, setCursor] = useState(0);
   const [response, setResponse] = useState<Response>(null);
   const [verdict, setVerdict] = useState<"none" | "ok" | "no">("none");
+  const [typo, setTypo] = useState(false);
   const [solved, setSolved] = useState(0);
   const [firstTryRight, setFirstTryRight] = useState(0);
   const [attempts, setAttempts] = useState(0);
@@ -101,8 +102,10 @@ export function LessonPlayer({ unitId, lessonIndex, practice, onExit, onDone }: 
   const submit = useCallback(
     (forceWrong = false) => {
     if (!exercise || locked || (!ready && !forceWrong)) return;
-    const correct = !forceWrong && grade(exercise, response);
+    const result = forceWrong ? "no" : gradeAnswer(exercise, response);
+    const correct = result !== "no";
     setAttempts((n) => n + 1);
+    setTypo(result === "typo");
     if (correct) {
       if (!retried.has(exercise.id)) setFirstTryRight((n) => n + 1);
       setSolved((n) => n + 1);
@@ -127,6 +130,7 @@ export function LessonPlayer({ unitId, lessonIndex, practice, onExit, onDone }: 
 
   const advance = useCallback(() => {
     setVerdict("none");
+    setTypo(false);
     setResponse(null);
     if (cursor + 1 >= queue.length) {
       const seconds = Math.round((Date.now() - startedAt.current) / 1000);
@@ -252,8 +256,12 @@ export function LessonPlayer({ unitId, lessonIndex, practice, onExit, onDone }: 
                   {verdict === "ok" ? <IconCheck size={26} /> : <IconX size={26} />}
                 </span>
                 <div className="verdict__text">
-                  <strong>{verdict === "ok" ? "잘하셨어요!" : "정답:"}</strong>
-                  {verdict === "no" && <span className="t-en">{answerText(exercise)}</span>}
+                  <strong>
+                    {verdict === "no" ? "정답:" : typo ? "철자에 주의하세요" : "잘하셨어요!"}
+                  </strong>
+                  {(verdict === "no" || typo) && (
+                    <span className="t-en">{answerText(exercise)}</span>
+                  )}
                 </div>
               </div>
               <Button tone={verdict === "ok" ? "ok" : "no"} onClick={advance} size="lg">
