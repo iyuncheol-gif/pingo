@@ -3,6 +3,8 @@ import { ALL_UNITS } from "../../data/course";
 import { answerText, buildLesson, gradeAnswer, promptLabel } from "../../engine/generate";
 import type { Exercise } from "../../engine/types";
 import {
+  EARN_QUESTIONS,
+  HEART_REFILL_COST,
   LESSONS_PER_LEVEL,
   MAX_HEARTS,
   formatCountdown,
@@ -35,11 +37,15 @@ interface Props {
   unitId: string;
   lessonIndex: number;
   practice: boolean;
+  /** 하트를 받는 짧은 연습. practice와 함께 켜진다 */
+  earn?: boolean;
   onExit: () => void;
   onDone: (result: LessonResult) => void;
+  /** 하트를 다 썼을 때 연습해서 하나 받기 */
+  onEarnHeart?: () => void;
 }
 
-export function LessonPlayer({ unitId, lessonIndex, practice, onExit, onDone }: Props) {
+export function LessonPlayer({ unitId, lessonIndex, practice, earn = false, onExit, onDone, onEarnHeart }: Props) {
   const { state } = useStore();
   const actions = useActions();
 
@@ -50,8 +56,9 @@ export function LessonPlayer({ unitId, lessonIndex, practice, onExit, onDone }: 
      레슨 도중에는 바뀌면 안 되므로 진입 시점의 값을 고정해 둔다. */
   const playKey = `${unitId}:${lessonIndex}`;
   const attemptRef = useRef(state.plays[playKey] ?? 0);
-  /* 동그라미 안에서 몇 번째 레슨인지. 다시 풀기(practice)는 마지막 회차 난이도로 낸다. */
-  const roundRef = useRef(practice ? LESSONS_PER_LEVEL - 1 : state.rounds[playKey] ?? 0);
+  /* 동그라미 안에서 몇 번째 레슨인지. 다시 풀기(practice)는 마지막 회차 난이도로 낸다.
+     하트 받기 연습은 막혀 있던 그 회차 난이도 그대로 낸다. */
+  const roundRef = useRef(practice && !earn ? LESSONS_PER_LEVEL - 1 : state.rounds[playKey] ?? 0);
   useEffect(() => {
     actions.startLesson(playKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -59,7 +66,7 @@ export function LessonPlayer({ unitId, lessonIndex, practice, onExit, onDone }: 
 
   const queue0 = useMemo(() => {
     if (!ref) return [];
-    return buildLesson(
+    const full = buildLesson(
       {
         unitId,
         lessonIndex,
@@ -69,9 +76,11 @@ export function LessonPlayer({ unitId, lessonIndex, practice, onExit, onDone }: 
         allowListening: state.settings.listening && canSpeak(),
         round: roundRef.current,
       },
-      attemptRef.current + (practice ? 101 : 0),
+      attemptRef.current + (practice ? 101 : 0) + (earn ? 211 : 0),
     );
-  }, [ref, unitId, lessonIndex, isReview, practice, state.settings.listening]);
+    // 하트 받기 연습은 짧게: 앞에서부터 몇 문제만 낸다
+    return earn ? full.slice(0, EARN_QUESTIONS) : full;
+  }, [ref, unitId, lessonIndex, isReview, practice, earn, state.settings.listening]);
   // canSpeak()는 런타임 내내 바뀌지 않으므로 의존성에 넣지 않는다
 
   const [queue, setQueue] = useState<Exercise[]>(queue0);
@@ -219,7 +228,9 @@ export function LessonPlayer({ unitId, lessonIndex, practice, onExit, onDone }: 
           {exercise.isNew && <span className="kicker kicker--new">새로운 단어</span>}
           <span className="kicker">{promptLabel(exercise)}</span>
           <span className="kicker kicker--dim">
-            {ref.section.cefr} · {ref.unit.title} · {isReview
+            {ref.section.cefr} · {ref.unit.title} · {earn
+              ? "하트 받기 연습"
+              : isReview
               ? "유닛 복습"
               : practice
                 ? `레벨 ${lessonIndex + 1} 다시 풀기`
@@ -326,7 +337,7 @@ export function LessonPlayer({ unitId, lessonIndex, practice, onExit, onDone }: 
         </div>
         <h2 className="t-title" style={{ marginTop: 14 }}>오답 한 개마다 하트를 하나 잃어요</h2>
         <p className="t-body" style={{ color: "var(--ink-2)", marginTop: 8 }}>
-          하트를 다 쓰면 잠시 쉬었다 와야 해요. 천천히, 정확하게 풀어 보세요.
+          하트를 다 쓰면 짧게 연습해서 다시 받을 수 있어요. 천천히, 정확하게 풀어 보세요.
         </p>
         <Button block style={{ marginTop: 20 }} onClick={() => setShowHeartsIntro(false)}>
           계속 학습하기
@@ -337,19 +348,25 @@ export function LessonPlayer({ unitId, lessonIndex, practice, onExit, onDone }: 
         <Mascot size={180} mood="sad" />
         <h2 className="t-title" style={{ marginTop: 10 }}>하트를 모두 썼어요</h2>
         <p className="t-body" style={{ color: "var(--ink-2)", marginTop: 8 }}>
-          {formatCountdown(heartsReadyIn(state))} 뒤에 하트가 하나 회복돼요.
+          {EARN_QUESTIONS}문제를 연습하면 하트 하나를 바로 받아요. 기다리면{" "}
+          {formatCountdown(heartsReadyIn(state))} 뒤에 하나 회복돼요.
         </p>
         <div className="stack" style={{ gap: 10, marginTop: 20 }}>
+          {onEarnHeart && (
+            <Button block onClick={onEarnHeart}>
+              <IconHeart size={18} /> 연습하고 하트 받기
+            </Button>
+          )}
           <Button
             block
             tone="gold"
-            disabled={state.gems < 350}
+            disabled={state.gems < HEART_REFILL_COST}
             onClick={() => {
               actions.buyHearts();
               setDead(false);
             }}
           >
-            <IconGem size={18} /> 350으로 하트 채우기
+            <IconGem size={18} /> {HEART_REFILL_COST}으로 하트 채우기
           </Button>
           <Button block tone="ghost" onClick={onExit}>
             학습 경로로 돌아가기

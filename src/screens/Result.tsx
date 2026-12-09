@@ -18,6 +18,8 @@ export function Result({
   step,
   onContinue,
   onNext,
+  nextLabel,
+  heartEarned = false,
 }: {
   result: LessonResult;
   /** 다시 풀기처럼 진도에 들어가지 않는 레슨이면 비운다 */
@@ -25,6 +27,10 @@ export function Result({
   onContinue: () => void;
   /** 같은 동그라미의 다음 레슨을 바로 시작 */
   onNext?: () => void;
+  /** onNext 버튼 글자. 없으면 "레슨 N 바로 하기" */
+  nextLabel?: string;
+  /** 하트 받기 연습을 끝내 하트 하나를 받았다 */
+  heartEarned?: boolean;
 }) {
   const { state } = useStore();
   // 접은 아이폰 듀오(높이 678)나 주소창이 위에 붙는 안드로이드 크롬(약 800)에서도
@@ -36,12 +42,16 @@ export function Result({
   return (
     <div className="result">
       <div className="result__hero">
-        <Mascot size={compact ? 150 : 240} mood={result.perfect ? "happy" : "idle"} />
-        <h1 className="t-display">{result.perfect ? "완벽했어요!" : "레슨 완료!"}</h1>
+        <Mascot size={compact ? 150 : 240} mood={result.perfect || heartEarned ? "happy" : "idle"} />
+        <h1 className="t-display">
+          {heartEarned ? "하트를 받았어요!" : result.perfect ? "완벽했어요!" : "레슨 완료!"}
+        </h1>
         <p className="t-body" style={{ color: "var(--ink-2)" }}>
-          {result.perfect
-            ? "한 문제도 틀리지 않았어요. 보너스 XP를 받았습니다."
-            : "틀린 문제는 다시 나와요. 반복이 기억을 만듭니다."}
+          {heartEarned
+            ? `연습을 끝내서 하트 하나가 돌아왔어요. 지금 하트 ${state.hearts}개.`
+            : result.perfect
+              ? "한 문제도 틀리지 않았어요. 보너스 XP를 받았습니다."
+              : "틀린 문제는 다시 나와요. 반복이 기억을 만듭니다."}
         </p>
       </div>
 
@@ -118,7 +128,7 @@ export function Result({
       {onNext ? (
         <div className="stack" style={{ gap: 10, width: "100%" }}>
           <Button size="lg" block onClick={onNext}>
-            레슨 {step ? step.round + 1 : ""} 바로 하기
+            {nextLabel ?? `레슨 ${step ? step.round + 1 : ""} 바로 하기`}
           </Button>
           <Button size="lg" block tone="ghost" onClick={onContinue}>
             경로로 돌아가기

@@ -18,6 +18,8 @@ import { setPreferredVoice } from "../lib/speech";
 export const MAX_HEARTS = 5;
 export const HEART_REGEN_MS = 30 * 60 * 1000;
 export const HEART_REFILL_COST = 350;
+/** 하트를 받는 연습에서 푸는 문제 수 */
+export const EARN_QUESTIONS = 5;
 export const FREEZE_COST = 200;
 /** 동그라미(레벨) 하나에서 풀어야 하는 레슨 수. 유닛 복습은 한 번이면 된다 */
 export const LESSONS_PER_LEVEL = 3;
@@ -138,6 +140,7 @@ type Action =
   | { type: "loseHeart" }
   | { type: "finishLesson"; unitId: string; lessonIndex: number; xp: number; perfect: boolean; listens: number; practice: boolean }
   | { type: "buyHearts" }
+  | { type: "earnHeart" }
   | { type: "buyFreeze" }
   | { type: "settings"; patch: Partial<Settings> }
   | { type: "reset" };
@@ -263,6 +266,14 @@ function reducer(state: State, action: Action): State {
       const base = withRegen(state);
       if (base.gems < HEART_REFILL_COST || base.hearts >= MAX_HEARTS) return base;
       return { ...base, gems: base.gems - HEART_REFILL_COST, hearts: MAX_HEARTS };
+    }
+
+    case "earnHeart": {
+      /* 하트를 다 쓴 뒤 짧은 연습을 끝내면 하나를 돌려준다. 기다리게 하는 대신 공부하게 한다. */
+      const base = withRegen(state);
+      if (base.hearts >= MAX_HEARTS) return base;
+      const hearts = base.hearts + 1;
+      return { ...base, hearts, heartStamp: hearts >= MAX_HEARTS ? Date.now() : base.heartStamp };
     }
 
     case "buyFreeze": {
@@ -421,6 +432,7 @@ export function useActions() {
         practice: boolean;
       }) => dispatch({ type: "finishLesson", ...payload }),
       buyHearts: () => dispatch({ type: "buyHearts" }),
+      earnHeart: () => dispatch({ type: "earnHeart" }),
       buyFreeze: () => dispatch({ type: "buyFreeze" }),
       setSettings: (patch: Partial<Settings>) => dispatch({ type: "settings", patch }),
       reset: () => dispatch({ type: "reset" }),

@@ -274,6 +274,9 @@
   border-radius: var(--r-xl);
   background: var(--surface);
   text-align: center;
+  /* 가운데 정렬 안내문이 "바/로"처럼 어절 중간에서 꺾이지 않게 한다 */
+  word-break: keep-all;
+  text-wrap: pretty;
   animation: pop var(--bounce) both;
 }
 @keyframes fade {
