@@ -192,6 +192,21 @@ export const IconChevron = (p: IconProps) => (
   </I>
 );
 
+/** 섹션 목록 — 겹친 띠 세 개 */
+export const IconSections = (p: IconProps) => (
+  <I {...p}>
+    <rect x="4" y="4" width="16" height="4.4" rx="2.2" fill="currentColor" />
+    <rect x="4" y="9.8" width="16" height="4.4" rx="2.2" fill="currentColor" opacity=".7" />
+    <rect x="4" y="15.6" width="16" height="4.4" rx="2.2" fill="currentColor" opacity=".45" />
+  </I>
+);
+
+export const IconArrowUp = (p: IconProps) => (
+  <I {...p}>
+    <path d="M12 19V5.5M6 11l6-6 6 6" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+  </I>
+);
+
 export const IconBook = (p: IconProps) => (
   <I {...p}>
     <path d="M4 5a2 2 0 0 1 2-2h5v18H6a2 2 0 0 1-2-2z" fill="currentColor" opacity=".55" />

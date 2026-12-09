@@ -1,9 +1,18 @@
-import { useEffect, useRef, useState } from "react";
-import { ALL_UNITS, SECTIONS, TIER_LABEL, nodeCount, type Unit } from "../../data/course";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ALL_UNITS, SECTIONS, nodeCount, type Unit } from "../../data/course";
 import { LESSONS_PER_LEVEL, lessonsFor, useCourseProgress, useStore } from "../../state/store";
 import { Button, Modal } from "../ui";
 import { useState as useReactState } from "react";
-import { IconBook, IconCheck, IconCrown, IconLock, IconQuest } from "../../art/brand";
+import {
+  IconArrowUp,
+  IconBook,
+  IconCheck,
+  IconCrown,
+  IconLock,
+  IconQuest,
+  IconSections,
+} from "../../art/brand";
+import { SectionOverview } from "./SectionOverview";
 
 interface Props {
   onStart: (unitId: string, lessonIndex: number, practice: boolean) => void;
@@ -23,73 +32,246 @@ function startIndexOf(unitId: string): number {
   return total;
 }
 
+/** 화면이 바뀐 뒤 어디로 스크롤할지 — 내용이 통째로 바뀌므로 직접 옮긴다(WebKit엔 스크롤 앵커링이 없다) */
+type ScrollJob = { to: "top" } | { to: "current" } | { to: "unit"; id: string } | { to: "y"; y: number };
+
+/**
+ * 학습 경로. 듀오링고처럼 한 번에 섹션 하나만 그린다.
+ * 위쪽 띠에는 지금 보이는 유닛이 표시되고, 띠를 누르면 섹션 목록이 열린다.
+ */
 export function PathMap({ onStart }: Props) {
   const { unitStatus, current } = useCourseProgress();
   const { state } = useStore();
   const [open, setOpen] = useState<string | null>(null);
   const currentRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLButtonElement>(null);
+  const unitRefs = useRef(new Map<string, HTMLDivElement>());
+  const job = useRef<ScrollJob | null>(null);
+  const savedY = useRef(0);
+
+  // 지금 공부할 섹션 — 코스를 다 끝냈으면 마지막 섹션
+  const currentSectionId = current
+    ? ALL_UNITS.find((ref) => ref.unit.id === current.unitId)?.section.id ?? SECTIONS[0].id
+    : SECTIONS[SECTIONS.length - 1].id;
+
+  const [viewId, setViewId] = useState(currentSectionId);
+  const [overview, setOverview] = useState(false);
+  const sectionIndex = Math.max(0, SECTIONS.findIndex((section) => section.id === viewId));
+  const section = SECTIONS[sectionIndex];
+  const units = unitStatus.filter((entry) => entry.section.id === section.id);
+  const [inView, setInView] = useState<string | undefined>(undefined);
+  const [fab, setFab] = useState<"up" | "down" | null>(null);
 
   useEffect(() => {
     currentRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
   }, []);
 
+  // 섹션을 바꾸거나 목록을 열고 닫은 직후, 그린 다음 바로 스크롤 위치를 맞춘다
+  useLayoutEffect(() => {
+    const next = job.current;
+    if (!next) return;
+    job.current = null;
+    if (next.to === "top") window.scrollTo(0, 0);
+    else if (next.to === "y") window.scrollTo(0, next.y);
+    else if (next.to === "current") currentRef.current?.scrollIntoView({ block: "center" });
+    else unitRefs.current.get(next.id)?.scrollIntoView({ block: "start" });
+  }, [viewId, overview]);
+
+  const show = useCallback((sectionId: string, next: ScrollJob) => {
+    job.current = next;
+    setOpen(null);
+    setOverview(false);
+    setViewId(sectionId);
+  }, []);
+
+  const openOverview = () => {
+    savedY.current = window.scrollY;
+    job.current = { to: "top" };
+    setOpen(null);
+    setOverview(true);
+  };
+  const closeOverview = useCallback(() => {
+    job.current = { to: "y", y: savedY.current };
+    setOverview(false);
+  }, []);
+
+  // 띠에 표시할 유닛과 '현재 위치로' 버튼 방향을 스크롤에 맞춰 갱신한다
+  useEffect(() => {
+    if (overview) return;
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const barBottom = barRef.current?.getBoundingClientRect().bottom ?? 0;
+      const line = barBottom + 28;
+      let seen = units[0]?.unit.id;
+      for (const entry of units) {
+        const el = unitRefs.current.get(entry.unit.id);
+        if (!el) continue;
+        if (el.getBoundingClientRect().top <= line) seen = entry.unit.id;
+        else break;
+      }
+      setInView(seen);
+
+      const gap = SECTIONS.findIndex((item) => item.id === currentSectionId) - sectionIndex;
+      if (!current) return setFab(null);
+      if (gap !== 0) return setFab(gap > 0 ? "down" : "up");
+      const node = currentRef.current?.getBoundingClientRect();
+      const tabbar = document.querySelector(".tabbar")?.getBoundingClientRect();
+      const floor = tabbar && tabbar.height > 0 ? tabbar.top : window.innerHeight;
+      if (!node) setFab(null);
+      else if (node.top > floor) setFab("down");
+      else if (node.bottom < barBottom) setFab("up");
+      else setFab(null);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(measure);
+    };
+    measure();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+    // units는 unitStatus·viewId에서 나오므로 둘만 보면 된다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [overview, viewId, unitStatus, current, currentSectionId, sectionIndex]);
+
+  const goCurrent = () => {
+    if (viewId !== currentSectionId) show(currentSectionId, { to: "current" });
+    else currentRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  };
+
+  if (overview) {
+    return (
+      <SectionOverview
+        unitStatus={unitStatus}
+        currentUnitId={current?.unitId ?? null}
+        currentSectionId={currentSectionId}
+        onClose={closeOverview}
+        onSection={(id) =>
+          show(id, id === currentSectionId && current ? { to: "current" } : { to: "top" })
+        }
+        onUnit={(sectionId, unitId) => show(sectionId, { to: "unit", id: unitId })}
+      />
+    );
+  }
+
+  const inViewIndex = Math.max(0, units.findIndex((entry) => entry.unit.id === inView));
+  const inViewUnit = units[inViewIndex]?.unit;
+  const sectionOpen = units.some((entry) => entry.unlocked);
+  const next = SECTIONS[sectionIndex + 1];
+  const nextOpen = next ? unitStatus.some((entry) => entry.section.id === next.id && entry.unlocked) : false;
+
   return (
     <div className="path">
-      {SECTIONS.map((section) => {
-        const units = unitStatus.filter((entry) => entry.section.id === section.id);
-        const sectionDone = units.every((entry) => entry.done >= entry.total);
-        const sectionOpen = units.some((entry) => entry.unlocked);
-        return (
-          <section key={section.id} className="path__section">
-            <header className="section-head" style={{ ["--hue" as string]: section.hue }}>
-              <div>
-                <span className="section-head__tier">
-                  {TIER_LABEL[section.tier]} · {section.cefr}
-                </span>
-                <h2 className="t-title">{section.title}</h2>
-                <p className="t-cap">{section.blurb}</p>
-              </div>
-              {(sectionDone || !sectionOpen) && (
-                <span className={`section-head__state ${sectionDone ? "is-done" : "is-locked"}`}>
-                  {sectionDone ? <IconCheck size={20} /> : <IconLock size={18} />}
-                </span>
-              )}
-            </header>
+      <button
+        ref={barRef}
+        type="button"
+        className="path-bar"
+        style={{ ["--hue" as string]: section.hue }}
+        onClick={openOverview}
+        aria-label={`섹션 목록 열기. 지금 보는 곳: 섹션 ${sectionIndex + 1} ${section.title}, 유닛 ${
+          inViewIndex + 1
+        } ${inViewUnit?.title ?? ""}`}
+      >
+        <span className="path-bar__text">
+          <span className="path-bar__kicker">
+            섹션 {sectionIndex + 1} · {section.cefr} {section.title}
+          </span>
+          <span key={inViewUnit?.id} className="path-bar__title">
+            <span className="path-bar__no">유닛 {inViewIndex + 1}</span>
+            {inViewUnit?.title}
+          </span>
+        </span>
+        <span className="path-bar__more" aria-hidden="true">
+          <IconSections size={18} />
+        </span>
+      </button>
 
-            {units.map((entry) => (
-              <UnitBlock
-                key={entry.unit.id}
-                startIndex={startIndexOf(entry.unit.id)}
-                unit={entry.unit}
-                cefr={entry.section.cefr}
-                sectionTitle={entry.section.title}
-                sectionCanDo={entry.section.canDo}
-                hue={entry.unit.hue}
-                done={entry.done}
-                unlocked={entry.unlocked}
-                currentUnitId={current?.unitId ?? null}
-                currentIndex={current?.lessonIndex ?? -1}
-                openId={open}
-                setOpen={setOpen}
-                onStart={onStart}
-                currentRef={currentRef}
-                gems={state.gems}
-                rounds={state.rounds}
-              />
-            ))}
-          </section>
-        );
-      })}
-      <div className="path__end">
-        <IconCrown size={30} />
-        <p className="t-head">코스의 끝이에요</p>
-        <p className="t-cap">복습 노드를 다시 풀면 기억이 오래 갑니다.</p>
+      {!sectionOpen && (
+        <p className="path-note">
+          <IconLock size={14} /> 미리 보기예요. 앞 섹션을 마치면 열려요.
+        </p>
+      )}
+
+      {units.map((entry, index) => (
+        <UnitBlock
+          key={entry.unit.id}
+          number={index + 1}
+          unitRef={(el) => {
+            if (el) unitRefs.current.set(entry.unit.id, el);
+            else unitRefs.current.delete(entry.unit.id);
+          }}
+          startIndex={startIndexOf(entry.unit.id)}
+          unit={entry.unit}
+          cefr={entry.section.cefr}
+          sectionTitle={entry.section.title}
+          sectionCanDo={entry.section.canDo}
+          hue={entry.unit.hue}
+          done={entry.done}
+          unlocked={entry.unlocked}
+          currentUnitId={current?.unitId ?? null}
+          currentIndex={current?.lessonIndex ?? -1}
+          openId={open}
+          setOpen={setOpen}
+          onStart={onStart}
+          currentRef={currentRef}
+          gems={state.gems}
+          rounds={state.rounds}
+        />
+      ))}
+
+      {next ? (
+        <div className="section-next" style={{ ["--hue" as string]: next.hue }}>
+          <span className="section-next__rule" aria-hidden="true" />
+          <span className="section-next__kicker">다음 섹션</span>
+          <span className="cefr-badge" aria-hidden="true">
+            {next.cefr}
+          </span>
+          <h3 className="t-head">
+            섹션 {sectionIndex + 2} · {next.title}
+          </h3>
+          <p className="t-cap">{nextOpen ? next.blurb : "이 섹션을 마치면 열려요"}</p>
+          <Button
+            size="sm"
+            tone={nextOpen ? "brand" : "ghost"}
+            className={nextOpen ? "btn--hue" : ""}
+            onClick={() => show(next.id, { to: "top" })}
+          >
+            {nextOpen ? "다음 섹션으로" : "미리 보기"}
+          </Button>
+        </div>
+      ) : (
+        <div className="path__end">
+          <IconCrown size={30} />
+          <p className="t-head">코스의 끝이에요</p>
+          <p className="t-cap">복습 노드를 다시 풀면 기억이 오래 갑니다.</p>
+        </div>
+      )}
+
+      {/* 경로 끝에 붙인 sticky 받침 — 화면 아래에 머물면서 경로 열의 오른쪽 끝에 맞춰진다 */}
+      <div className="path__dock">
+        <button
+          type="button"
+          className={`path-fab ${fab ? "is-on" : ""} ${fab === "down" ? "is-down" : ""}`}
+          onClick={goCurrent}
+          aria-label="현재 위치로"
+          title="현재 위치로"
+          tabIndex={fab ? 0 : -1}
+          aria-hidden={!fab}
+        >
+          <IconArrowUp size={22} />
+        </button>
       </div>
     </div>
   );
 }
 
 interface UnitProps {
+  number: number;
+  unitRef: (el: HTMLDivElement | null) => void;
   startIndex: number;
   unit: Unit;
   cefr: string;
@@ -109,6 +291,8 @@ interface UnitProps {
 }
 
 function UnitBlock({
+  number,
+  unitRef,
   startIndex,
   unit,
   cefr,
@@ -128,15 +312,19 @@ function UnitBlock({
   const total = nodeCount(unit);
   const [guide, setGuide] = useReactState(false);
   return (
-    <div className="unit" style={{ ["--hue" as string]: hue }}>
-      <div className={`unit__banner ${unlocked ? "" : "is-locked"}`}>
+    <div className="unit" ref={unitRef} style={{ ["--hue" as string]: hue }}>
+      {/* 카드 없이 글자만 — 위쪽 띠가 이미 색을 맡고 있다 */}
+      <div className={`unit__head ${unlocked ? "" : "is-locked"}`}>
         <div className="unit__meta">
-          <span className="unit__eyebrow">{unit.title}</span>
+          <span className="unit__no">
+            유닛 {number}
+            <span className="unit__count">
+              {done >= total ? " · 완료" : ` · ${Math.min(done, total)}/${total}`}
+            </span>
+          </span>
+          <h3 className="unit__title">{unit.title}</h3>
           <p className="unit__blurb">{unit.blurb}</p>
         </div>
-        <span className="unit__count">
-          {Math.min(done, total)}/{total}
-        </span>
         {unlocked && (
           <button
             type="button"
@@ -144,7 +332,7 @@ function UnitBlock({
             onClick={() => setGuide(true)}
             aria-label={`${unit.title} 가이드북 열기`}
           >
-            <IconBook size={18} />
+            <IconBook size={20} />
           </button>
         )}
       </div>

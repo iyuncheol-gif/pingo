@@ -1,42 +1,17 @@
 import { PathMap } from "../components/path/PathMap";
-import { Button } from "../components/ui";
-import { ALL_UNITS } from "../data/course";
-import { LESSONS_PER_LEVEL, useCourseProgress, useStore } from "../state/store";
-import { IconChevron } from "../art/brand";
 
+/**
+ * 학습 탭 — 경로 하나만 보여 준다.
+ * 예전의 '이어서 학습' 카드는 지웠다. 들어오면 지금 할 동그라미로 스크롤되고,
+ * 멀리 벗어나면 '현재 위치로' 버튼이 뜨므로 같은 일을 두 번 안내할 필요가 없다.
+ */
 export function Learn({
   onStart,
 }: {
   onStart: (unitId: string, lessonIndex: number, practice: boolean) => void;
 }) {
-  const { current } = useCourseProgress();
-  const { state } = useStore();
-  const ref = current ? ALL_UNITS.find((entry) => entry.unit.id === current.unitId) : undefined;
-
   return (
     <div className="learn">
-      {ref && current && (
-        <div className="resume card">
-          <div className="grow">
-            <span className="kicker">{ref.section.cefr} · {ref.section.title}</span>
-            <h2 className="t-title" style={{ marginTop: 4 }}>
-              {ref.unit.title}
-            </h2>
-            <p className="t-cap" style={{ marginTop: 4 }}>
-              {current.isReview
-                ? "유닛 복습이 남았어요"
-                : `레벨 ${current.lessonIndex + 1} · 레슨 ${current.round + 1}/${LESSONS_PER_LEVEL} 차례`}
-              {state.hearts === 0 && " · 하트가 회복되면 시작할 수 있어요"}
-            </p>
-          </div>
-          <Button
-            size="lg"
-            onClick={() => onStart(current.unitId, current.lessonIndex, false)}
-          >
-            이어서 학습 <IconChevron size={18} />
-          </Button>
-        </div>
-      )}
       <PathMap onStart={onStart} />
     </div>
   );
