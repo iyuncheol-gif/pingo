@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ALL_UNITS, SECTIONS, TIER_LABEL, nodeCount, type Unit } from "../../data/course";
-import { useCourseProgress, useStore } from "../../state/store";
+import { LESSONS_PER_LEVEL, lessonsFor, useCourseProgress, useStore } from "../../state/store";
 import { Button, Modal } from "../ui";
 import { useState as useReactState } from "react";
 import { IconBook, IconCheck, IconCrown, IconLock, IconQuest } from "../../art/brand";
@@ -74,6 +74,7 @@ export function PathMap({ onStart }: Props) {
                 onStart={onStart}
                 currentRef={currentRef}
                 gems={state.gems}
+                rounds={state.rounds}
               />
             ))}
           </section>
@@ -104,6 +105,7 @@ interface UnitProps {
   onStart: Props["onStart"];
   currentRef: React.RefObject<HTMLDivElement>;
   gems: number;
+  rounds: Record<string, number>;
 }
 
 function UnitBlock({
@@ -121,6 +123,7 @@ function UnitBlock({
   setOpen,
   onStart,
   currentRef,
+  rounds,
 }: UnitProps) {
   const total = nodeCount(unit);
   const [guide, setGuide] = useReactState(false);
@@ -198,6 +201,10 @@ function UnitBlock({
           const offset = waveOffset(startIndex + index);
 
           const popped = openId === id && !locked;
+          const need = lessonsFor(isReview);
+          // 동그라미 안에서 마친 레슨 수 — 완료한 동그라미는 꽉 찬 것으로 본다
+          const filled = complete ? need : rounds[`${unit.id}:${index}`] ?? 0;
+          const level = index + 1;
 
           return (
             <li
@@ -208,14 +215,17 @@ function UnitBlock({
               style={{ left: offset, zIndex: popped ? 80 : undefined }}
             >
               <div className="node-wrap" ref={isCurrent ? currentRef : undefined}>
-                {isCurrent && openId === null && <span className="node__flag">시작</span>}
+                {/* 진행 중인 동그라미는 점으로 위치가 보이므로 '시작' 깃발은 처음에만 */}
+                {isCurrent && openId === null && filled === 0 && <span className="node__flag">시작</span>}
                 <button
                   type="button"
                   className={`node ${complete ? "is-done" : ""} ${isCurrent ? "is-current" : ""} ${
                     locked ? "is-locked" : ""
                   } ${isReview ? "is-review" : ""}`}
                   disabled={locked}
-                  aria-label={`${unit.title} ${isReview ? "복습" : `레슨 ${index + 1}`}`}
+                  aria-label={`${unit.title} ${
+                    isReview ? "유닛 복습" : `레벨 ${level}, 레슨 ${filled}/${need} 완료`
+                  }`}
                   onClick={() => setOpen(openId === id ? null : id)}
                 >
                   <span className="node__face">
@@ -227,6 +237,13 @@ function UnitBlock({
                       <IconCrown size={28} />
                     ) : (
                       <IconQuest size={27} />
+                    )}
+                    {!isReview && (
+                      <span className="node__pips" aria-hidden="true">
+                        {Array.from({ length: LESSONS_PER_LEVEL }).map((_, pip) => (
+                          <i key={pip} className={pip < filled ? "is-on" : ""} />
+                        ))}
+                      </span>
                     )}
                   </span>
                 </button>
@@ -241,11 +258,26 @@ function UnitBlock({
                     />
                   <div className="node-pop" role="dialog" aria-label="레슨 시작">
                     <span className="node-pop__kicker">
-                      {isReview ? "유닛 복습" : `레슨 ${index + 1} / ${total - 1}`}
+                      {isReview
+                        ? "유닛 복습"
+                        : complete
+                          ? `레벨 ${level} · 완료`
+                          : `레벨 ${level} · 레슨 ${filled + 1} / ${need}`}
                     </span>
                     <h3 className="t-head">{unit.title}</h3>
+                    {!isReview && (
+                      <span className="node-pop__bar" aria-hidden="true">
+                        {Array.from({ length: need }).map((_, seg) => (
+                          <i key={seg} className={seg < filled ? "is-on" : ""} />
+                        ))}
+                      </span>
+                    )}
                     <p className="t-cap">
-                      {isReview ? "이 유닛의 모든 단어와 문장을 섞어서 확인해요." : unit.blurb}
+                      {isReview
+                        ? "이 유닛의 모든 단어와 문장을 섞어서 확인해요."
+                        : complete
+                          ? unit.blurb
+                          : `레슨 ${need}개를 마치면 다음 레벨이 열려요.`}
                     </p>
                     <Button
                       block
@@ -256,7 +288,7 @@ function UnitBlock({
                         onStart(unit.id, index, complete);
                       }}
                     >
-                      {complete ? "복습하기" : "시작하기"}
+                      {complete ? "복습하기" : filled > 0 ? `레슨 ${filled + 1} 시작` : "시작하기"}
                     </Button>
                     {complete && <p className="node-pop__note">하트를 소모하지 않아요</p>}
                   </div>

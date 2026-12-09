@@ -3,21 +3,39 @@ import { Button, Ring } from "../components/ui";
 import type { LessonResult } from "../components/lesson/LessonPlayer";
 import { useStore } from "../state/store";
 
+/** 이번 레슨이 동그라미(레벨) 안에서 어디까지 왔는지 */
+export interface LevelStep {
+  level: number;
+  /** 이번 레슨까지 마친 수 */
+  round: number;
+  of: number;
+  levelDone: boolean;
+  isReview: boolean;
+}
+
 export function Result({
   result,
+  step,
   onContinue,
+  onNext,
 }: {
   result: LessonResult;
+  /** 다시 풀기처럼 진도에 들어가지 않는 레슨이면 비운다 */
+  step: LevelStep | null;
   onContinue: () => void;
+  /** 같은 동그라미의 다음 레슨을 바로 시작 */
+  onNext?: () => void;
 }) {
   const { state } = useStore();
+  // 접은 아이폰 듀오(높이 678)처럼 낮은 화면에서도 '계속하기'까지 한 화면에 보이게 한다
+  const compact = typeof window !== "undefined" && window.innerHeight < 780;
   const minutes = Math.floor(result.seconds / 60);
   const seconds = result.seconds % 60;
 
   return (
     <div className="result">
       <div className="result__hero">
-        <Mascot size={240} mood={result.perfect ? "happy" : "idle"} />
+        <Mascot size={compact ? 150 : 240} mood={result.perfect ? "happy" : "idle"} />
         <h1 className="t-display">{result.perfect ? "완벽했어요!" : "레슨 완료!"}</h1>
         <p className="t-body" style={{ color: "var(--ink-2)" }}>
           {result.perfect
@@ -25,6 +43,34 @@ export function Result({
             : "틀린 문제는 다시 나와요. 반복이 기억을 만듭니다."}
         </p>
       </div>
+
+      {step && (
+        <div className="result__level card card--flat">
+          <div className="result__level-head">
+            <strong className="t-head">
+              {step.isReview
+                ? "유닛 완료!"
+                : step.levelDone
+                  ? `레벨 ${step.level} 완료`
+                  : `레벨 ${step.level} · 레슨 ${step.round}/${step.of}`}
+            </strong>
+            <span className="t-cap">
+              {step.isReview
+                ? "다음 유닛이 열렸어요"
+                : step.levelDone
+                  ? "다음 레벨이 열렸어요"
+                  : `${step.of - step.round}개 더 하면 다음 레벨이 열려요`}
+            </span>
+          </div>
+          {!step.isReview && (
+            <span className="node-pop__bar" aria-hidden="true">
+              {Array.from({ length: step.of }).map((_, seg) => (
+                <i key={seg} className={seg < step.round ? "is-on" : ""} />
+              ))}
+            </span>
+          )}
+        </div>
+      )}
 
       <div className="result__tiles">
         <div className="result__tile" style={{ ["--hue" as string]: "var(--gold)" }}>
@@ -68,9 +114,20 @@ export function Result({
         </p>
       )}
 
-      <Button size="lg" block onClick={onContinue}>
-        <IconCheck size={20} /> 계속하기
-      </Button>
+      {onNext ? (
+        <div className="stack" style={{ gap: 10, width: "100%" }}>
+          <Button size="lg" block onClick={onNext}>
+            레슨 {step ? step.round + 1 : ""} 바로 하기
+          </Button>
+          <Button size="lg" block tone="ghost" onClick={onContinue}>
+            경로로 돌아가기
+          </Button>
+        </div>
+      ) : (
+        <Button size="lg" block onClick={onContinue}>
+          <IconCheck size={20} /> 계속하기
+        </Button>
+      )}
     </div>
   );
 }

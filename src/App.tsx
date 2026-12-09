@@ -8,11 +8,13 @@ import { League } from "./screens/League";
 import { Shop } from "./screens/Shop";
 import { Profile } from "./screens/Profile";
 import { Onboarding } from "./screens/Onboarding";
-import { Result } from "./screens/Result";
+import { Result, type LevelStep } from "./screens/Result";
 import { Button, Modal } from "./components/ui";
 import { Mascot, IconGem, Logo } from "./art/brand";
+import { ALL_UNITS } from "./data/course";
 import {
   HEART_REFILL_COST,
+  lessonsFor,
   formatCountdown,
   heartsReadyIn,
   useActions,
@@ -32,6 +34,7 @@ export default function App() {
   const [tab, setTab] = useState<Screen["name"]>("learn");
   const [active, setActive] = useState<Active | null>(null);
   const [result, setResult] = useState<LessonResult | null>(null);
+  const [step, setStep] = useState<LevelStep | null>(null);
   const [blocked, setBlocked] = useState(false);
 
   const start = useCallback(
@@ -66,10 +69,19 @@ export default function App() {
     return (
       <Result
         result={result}
+        step={step}
         onContinue={() => {
           setResult(null);
           setActive(null);
         }}
+        onNext={
+          step && !step.levelDone && state.hearts > 0
+            ? () => {
+                setResult(null);
+                setActive({ ...active });
+              }
+            : undefined
+        }
       />
     );
   }
@@ -82,6 +94,24 @@ export default function App() {
         practice={active.practice}
         onExit={() => setActive(null)}
         onDone={(lessonResult) => {
+          // 진도에 반영하기 전 상태로 이번 레슨이 동그라미의 몇 번째였는지 계산한다
+          const unit = ALL_UNITS.find((entry) => entry.unit.id === active.unitId)?.unit;
+          const isReview = !!unit && active.lessonIndex >= unit.lessonCount;
+          const counted =
+            !active.practice && active.lessonIndex === (state.done[active.unitId] ?? 0);
+          const before = state.rounds[`${active.unitId}:${active.lessonIndex}`] ?? 0;
+          const need = lessonsFor(isReview);
+          setStep(
+            counted
+              ? {
+                  level: active.lessonIndex + 1,
+                  round: before + 1,
+                  of: need,
+                  levelDone: before + 1 >= need,
+                  isReview,
+                }
+              : null,
+          );
           actions.finishLesson({
             unitId: active.unitId,
             lessonIndex: active.lessonIndex,

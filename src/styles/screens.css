@@ -393,6 +393,39 @@
   text-transform: uppercase;
   color: var(--brand);
 }
+/* 동그라미 하나 = 레슨 3개. 아이콘 아래 점으로 몇 개 마쳤는지 보여 준다 */
+.node__pips {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+}
+.node__pips i {
+  width: 11px;
+  height: 4px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.28;
+}
+.node__pips i.is-on {
+  opacity: 1;
+}
+.node-pop__bar {
+  display: flex;
+  gap: 5px;
+  margin-top: 10px;
+}
+.node-pop__bar i {
+  flex: 1;
+  height: 7px;
+  border-radius: 4px;
+  background: var(--surface-3);
+}
+.node-pop__bar i.is-on {
+  background: var(--hue, var(--brand));
+}
 .path__end {
   display: grid;
   justify-items: center;
@@ -1804,4 +1837,32 @@
   height: 5px;
   border-radius: 50%;
   background: var(--brand);
+}
+
+/* 결과 화면 — 이번 레슨이 동그라미 안에서 어디까지 왔는지 */
+.result__level {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  padding: 16px;
+  text-align: left;
+  --hue: var(--brand);
+}
+.result__level .node-pop__bar {
+  margin-top: 0;
+}
+.result__level-head {
+  display: grid;
+  gap: 2px;
+}
+
+/* 낮은 화면(접은 아이폰 듀오 등)에서는 결과 화면 간격을 줄인다 */
+@media (max-height: 780px) {
+  .result {
+    gap: 12px;
+    padding: 18px 20px;
+  }
+  .result__hero {
+    gap: 6px;
+  }
 }

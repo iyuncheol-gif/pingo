@@ -77,7 +77,16 @@ export function buildLesson(spec: LessonSpec, attempt = 0): Exercise[] {
   const { unit } = ref;
 
   const effectiveTier = (spec.isReview ? Math.min(4, spec.tier + 1) : spec.tier) as Tier;
-  const base = TIER_RULES[effectiveTier];
+  /* 한 동그라미에서 레슨을 세 번 푼다. 같은 재료를 세 번 보므로
+     회차가 오를수록 직접 쓰기와 미끼를 늘려 같은 문제를 반복하는 느낌을 줄인다. */
+  const round = Math.max(0, Math.min(2, spec.round ?? 0));
+  const tierBase = TIER_RULES[effectiveTier];
+  const base: TierRule = {
+    choices: Math.min(5, tierBase.choices + (round >= 2 ? 1 : 0)),
+    distractors: tierBase.distractors + (round >= 1 ? 1 : 0),
+    typeRate: Math.min(0.6, tierBase.typeRate + round * 0.1),
+    listenRate: tierBase.listenRate,
+  };
   const listening = spec.allowListening !== false;
   const rule: TierRule = listening
     ? base

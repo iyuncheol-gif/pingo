@@ -1,8 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ALL_UNITS, nodeCount } from "../../data/course";
+import { ALL_UNITS } from "../../data/course";
 import { answerText, buildLesson, gradeAnswer, promptLabel } from "../../engine/generate";
 import type { Exercise } from "../../engine/types";
-import { MAX_HEARTS, formatCountdown, heartsReadyIn, useActions, useStore } from "../../state/store";
+import {
+  LESSONS_PER_LEVEL,
+  MAX_HEARTS,
+  formatCountdown,
+  heartsReadyIn,
+  useActions,
+  useStore,
+} from "../../state/store";
 import { canSpeak, primeSpeech, sfx, speak } from "../../lib/speech";
 import { Button, Modal } from "../ui";
 import {
@@ -43,6 +50,8 @@ export function LessonPlayer({ unitId, lessonIndex, practice, onExit, onDone }: 
      레슨 도중에는 바뀌면 안 되므로 진입 시점의 값을 고정해 둔다. */
   const playKey = `${unitId}:${lessonIndex}`;
   const attemptRef = useRef(state.plays[playKey] ?? 0);
+  /* 동그라미 안에서 몇 번째 레슨인지. 다시 풀기(practice)는 마지막 회차 난이도로 낸다. */
+  const roundRef = useRef(practice ? LESSONS_PER_LEVEL - 1 : state.rounds[playKey] ?? 0);
   useEffect(() => {
     actions.startLesson(playKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -58,6 +67,7 @@ export function LessonPlayer({ unitId, lessonIndex, practice, onExit, onDone }: 
         isReview,
         title: ref.unit.title,
         allowListening: state.settings.listening && canSpeak(),
+        round: roundRef.current,
       },
       attemptRef.current + (practice ? 101 : 0),
     );
@@ -186,7 +196,6 @@ export function LessonPlayer({ unitId, lessonIndex, practice, onExit, onDone }: 
   if (!ref || !exercise) return null;
 
   const progress = Math.round((solved / Math.max(1, total)) * 100);
-  const unitTotalNodes = nodeCount(ref.unit);
 
   return (
     <div className="lesson">
@@ -210,7 +219,11 @@ export function LessonPlayer({ unitId, lessonIndex, practice, onExit, onDone }: 
           {exercise.isNew && <span className="kicker kicker--new">새로운 단어</span>}
           <span className="kicker">{promptLabel(exercise)}</span>
           <span className="kicker kicker--dim">
-            {ref.section.cefr} · {ref.unit.title} · {isReview ? "유닛 복습" : `레슨 ${lessonIndex + 1}/${unitTotalNodes - 1}`}
+            {ref.section.cefr} · {ref.unit.title} · {isReview
+              ? "유닛 복습"
+              : practice
+                ? `레벨 ${lessonIndex + 1} 다시 풀기`
+                : `레벨 ${lessonIndex + 1} · 레슨 ${roundRef.current + 1}/${LESSONS_PER_LEVEL}`}
           </span>
         </div>
 

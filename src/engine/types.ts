@@ -63,4 +63,6 @@ export interface LessonSpec {
   title: string;
   /** 기기에 영어 음성이 없을 때 듣기 문제를 빼기 위한 스위치 */
   allowListening?: boolean;
+  /** 동그라미(레벨) 안에서 몇 번째 레슨인지, 0부터. 뒤로 갈수록 조금씩 어려워진다 */
+  round?: number;
 }

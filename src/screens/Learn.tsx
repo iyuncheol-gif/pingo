@@ -1,7 +1,7 @@
 import { PathMap } from "../components/path/PathMap";
 import { Button } from "../components/ui";
 import { ALL_UNITS } from "../data/course";
-import { useCourseProgress, useStore } from "../state/store";
+import { LESSONS_PER_LEVEL, useCourseProgress, useStore } from "../state/store";
 import { IconChevron } from "../art/brand";
 
 export function Learn({
@@ -23,7 +23,9 @@ export function Learn({
               {ref.unit.title}
             </h2>
             <p className="t-cap" style={{ marginTop: 4 }}>
-              {current.isReview ? "유닛 복습이 남았어요" : `레슨 ${current.lessonIndex + 1}부터 이어서`}
+              {current.isReview
+                ? "유닛 복습이 남았어요"
+                : `레벨 ${current.lessonIndex + 1} · 레슨 ${current.round + 1}/${LESSONS_PER_LEVEL} 차례`}
               {state.hearts === 0 && " · 하트가 회복되면 시작할 수 있어요"}
             </p>
           </div>

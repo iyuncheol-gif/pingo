@@ -19,6 +19,9 @@ export const MAX_HEARTS = 5;
 export const HEART_REGEN_MS = 30 * 60 * 1000;
 export const HEART_REFILL_COST = 350;
 export const FREEZE_COST = 200;
+/** 동그라미(레벨) 하나에서 풀어야 하는 레슨 수. 유닛 복습은 한 번이면 된다 */
+export const LESSONS_PER_LEVEL = 3;
+export const lessonsFor = (isReview: boolean) => (isReview ? 1 : LESSONS_PER_LEVEL);
 
 export type Screen =
   | { name: "learn" }
@@ -64,6 +67,8 @@ export interface State {
   done: Record<string, number>;
   /** "unitId:lessonIndex" → 시작한 횟수. 재도전마다 다른 문제가 나오게 하는 시드 */
   plays: Record<string, number>;
+  /** "unitId:lessonIndex" → 지금 동그라미에서 마친 레슨 수. 다 채우면 지우고 done을 올린다 */
+  rounds: Record<string, number>;
   /** 배치 테스트로 건너뛴 유닛 수(코스 전체 순서 기준) */
   unlockedThrough: number;
   xp: number;
@@ -105,6 +110,7 @@ const initial: State = {
   goalXp: 20,
   done: {},
   plays: {},
+  rounds: {},
   unlockedThrough: 0,
   xp: 0,
   gems: 120,
@@ -126,6 +132,7 @@ const initial: State = {
 
 type Action =
   | { type: "hydrate"; state: Partial<State> }
+  | { type: "tick" }
   | { type: "onboard"; name: string; reason: string; goalXp: number; unlockedThrough: number }
   | { type: "startLesson"; key: string }
   | { type: "loseHeart" }
@@ -169,6 +176,11 @@ function reducer(state: State, action: Action): State {
       // 프로필 전환에도 쓰이므로 넘겨받지 않은 값은 초기값으로 되돌린다
       return rollDay(withRegen({ ...initial, ...action.state, ready: true }));
 
+    case "tick":
+      /* 하트 회복·날짜 넘김만 반영한다. 예전에는 타이머가 빈 hydrate를 보내
+         상태 전체가 초기값으로 돌아가 20초 안에 온보딩 화면으로 튕겼다. */
+      return rollDay(withRegen(state));
+
     case "onboard": {
       /* 건너뛴 유닛은 '통과'로 표시한다.
          열어두기만 하면 현재 노드 계산이 늘 유닛 1을 가리켜
@@ -205,9 +217,17 @@ function reducer(state: State, action: Action): State {
       const base = rollDay(withRegen(state));
       const key = action.unitId;
       const prior = base.done[key] ?? 0;
-      const advanced = action.practice
-        ? prior
-        : Math.max(prior, Math.min(action.lessonIndex + 1, nodeCountOf(key)));
+      /* 지금 열려 있는 동그라미를 풀었을 때만 진도가 오른다.
+         레슨을 정해진 수만큼 채워야 동그라미가 완료되고 다음 동그라미가 열린다. */
+      const total = nodeCountOf(key);
+      const roundKey = `${key}:${action.lessonIndex}`;
+      const isCurrentNode = !action.practice && action.lessonIndex === prior && prior < total;
+      const roundsDone = (base.rounds[roundKey] ?? 0) + (isCurrentNode ? 1 : 0);
+      const levelDone = isCurrentNode && roundsDone >= lessonsFor(action.lessonIndex === total - 1);
+      const advanced = levelDone ? prior + 1 : prior;
+      const rounds = { ...base.rounds };
+      if (levelDone) delete rounds[roundKey];
+      else if (isCurrentNode) rounds[roundKey] = roundsDone;
       const today = todayKey();
       const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
       const todayXp = base.todayXp + action.xp;
@@ -226,6 +246,7 @@ function reducer(state: State, action: Action): State {
       return {
         ...base,
         done: { ...base.done, [key]: advanced },
+        rounds,
         xp: base.xp + action.xp,
         todayXp,
         leagueXp: base.leagueXp + action.xp,
@@ -348,7 +369,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // 하트 회복 타이머
   useEffect(() => {
     if (!state.ready || state.hearts >= MAX_HEARTS) return;
-    const timer = window.setInterval(() => dispatch({ type: "hydrate", state: {} }), 20000);
+    const timer = window.setInterval(() => dispatch({ type: "tick" }), 20000);
     return () => window.clearInterval(timer);
   }, [state.ready, state.hearts]);
 
@@ -450,6 +471,8 @@ export interface NodeRef {
   unitId: string;
   lessonIndex: number;
   isReview: boolean;
+  /** 이 동그라미에서 이미 마친 레슨 수 */
+  round: number;
 }
 
 export function useCourseProgress() {
@@ -470,7 +493,12 @@ export function useCourseProgress() {
       );
       const unlocked = previousComplete || ref.order < state.unlockedThrough;
       if (unlocked && done < total && !firstOpen) {
-        firstOpen = { unitId: ref.unit.id, lessonIndex: done, isReview: done === total - 1 };
+        firstOpen = {
+          unitId: ref.unit.id,
+          lessonIndex: done,
+          isReview: done === total - 1,
+          round: state.rounds[`${ref.unit.id}:${done}`] ?? 0,
+        };
       }
       return { ...ref, total, done, unlocked };
     });
@@ -482,7 +510,7 @@ export function useCourseProgress() {
       totalNodes,
       percent: totalNodes ? Math.round((completedNodes / totalNodes) * 100) : 0,
     };
-  }, [state.done, state.unlockedThrough]);
+  }, [state.done, state.rounds, state.unlockedThrough]);
 }
 
 export function heartsReadyIn(state: State): number {
