@@ -50,9 +50,11 @@
   font-weight: 700;
   transition: background var(--fast), color var(--fast);
 }
-.rail__item:hover {
-  background: var(--surface-2);
-  color: var(--ink);
+@media (hover: hover) {
+  .rail__item:hover {
+    background: var(--surface-2);
+    color: var(--ink);
+  }
 }
 .rail__item.is-on {
   background: var(--brand-soft);
@@ -214,8 +216,10 @@
   background: var(--canvas);
   pointer-events: none;
 }
-.path-bar:hover {
-  filter: brightness(1.04);
+@media (hover: hover) {
+  .path-bar:hover {
+    filter: brightness(1.04);
+  }
 }
 .path-bar:active {
   transform: translateY(3px);
@@ -598,8 +602,10 @@
   background: var(--surface-2);
   transition: background var(--fast);
 }
-.overview__close:hover {
-  background: var(--surface-3);
+@media (hover: hover) {
+  .overview__close:hover {
+    background: var(--surface-3);
+  }
 }
 .sect {
   padding: 22px 4px;
@@ -715,8 +721,10 @@
   color: var(--ink-2);
   transition: background var(--fast);
 }
-.sect__toggle:hover {
-  background: var(--surface-2);
+@media (hover: hover) {
+  .sect__toggle:hover {
+    background: var(--surface-2);
+  }
 }
 .sect__toggle svg {
   transform: rotate(90deg);
@@ -747,8 +755,10 @@
   text-align: left;
   transition: background var(--fast);
 }
-.sect__unit:hover {
-  background: var(--surface-2);
+@media (hover: hover) {
+  .sect__unit:hover {
+    background: var(--surface-2);
+  }
 }
 .sect__unit-no {
   flex: none;
@@ -830,9 +840,11 @@
   border-radius: var(--r-sm);
   color: var(--muted);
 }
-.lesson__quit:hover {
-  background: var(--surface-2);
-  color: var(--ink);
+@media (hover: hover) {
+  .lesson__quit:hover {
+    background: var(--surface-2);
+    color: var(--ink);
+  }
 }
 .lesson__hearts {
   display: inline-flex;
@@ -902,6 +914,9 @@
   font-weight: 700;
   line-height: 1.45;
   color: var(--ink);
+  /* 한국어가 어절 중간에서 끊겨 "요?"만 다음 줄로 떨어지지 않게 한다. */
+  word-break: keep-all;
+  text-wrap: pretty;
 }
 .source__say {
   display: grid;
@@ -1572,21 +1587,33 @@
   background: var(--surface-2);
 }
 .segmented button {
-  display: grid;
-  place-items: center;
-  min-width: 42px;
-  height: 30px;
-  border-radius: 7px;
-  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 56px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  white-space: nowrap;
   font-weight: 800;
   color: var(--ink-2);
+  transition: background var(--fast), color var(--fast);
 }
 .segmented button.is-on {
   background: var(--surface);
   color: var(--brand);
   box-shadow: var(--shadow-sm);
 }
+/* 어두운 화면에서는 바탕이 트랙보다 어두워져 선택이 묻힌다. 한 단계 밝게 띄운다. */
+:root[data-theme="dark"] .segmented button.is-on {
+  background: var(--surface-3);
+  color: var(--brand-ink);
+}
 .toggle {
+  position: relative;
+  flex: none;
   width: 50px;
   height: 30px;
   border-radius: var(--r-pill);
@@ -1605,6 +1632,24 @@
 }
 .toggle.is-on {
   background: var(--brand);
+}
+/* 보이는 크기는 그대로, 누르는 영역만 44px 이상으로 */
+.toggle::after {
+  content: "";
+  position: absolute;
+  inset: -8px -4px;
+}
+/* 좁은 화면에서는 테마 고르기를 설명 아래로 내려 설명이 두 줄로 꺾이지 않게 */
+@media (max-width: 520px) {
+  .setting--stack {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .setting--stack .segmented {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
 }
 .toggle.is-on span {
   transform: translateX(20px);
@@ -2023,8 +2068,15 @@
   border-color: var(--brand);
   background: var(--brand-soft);
 }
+/* 사용 중인 줄은 바탕이 아바타와 같은 색이라 아바타가 사라져 보였다 */
+.profiles__row.is-on .ava {
+  background: var(--brand);
+  color: #fff;
+}
 .profiles__name {
   flex: 1;
+  align-self: stretch;
+  min-height: 34px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -2049,8 +2101,44 @@
   padding: 6px 8px;
   border-radius: var(--r-sm);
 }
-.profiles__remove:hover {
-  background: var(--no-soft);
+@media (hover: hover) {
+  .profiles__remove:hover {
+    background: var(--no-soft);
+  }
+}
+.profiles__add {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 9px 12px;
+  border-radius: var(--r-md);
+  border: 2px dashed var(--line-deep);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink-2);
+  text-align: left;
+  transition: background var(--fast), border-color var(--fast), color var(--fast);
+}
+@media (hover: hover) {
+  .profiles__add:hover {
+    background: var(--surface-2);
+    border-color: var(--brand);
+    color: var(--brand);
+  }
+}
+.profiles__add-mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--brand);
+}
+.btn--danger {
+  --btn-fg: var(--no);
 }
 
 /* ---------- 앱 내장 브라우저 안내 ---------- */
@@ -2121,9 +2209,11 @@
   border: 2px solid var(--line);
   transition: background var(--fast), border-color var(--fast);
 }
-.unit__guide:hover {
-  background: color-mix(in srgb, var(--hue) 10%, var(--surface));
-  border-color: color-mix(in srgb, var(--hue) 30%, var(--line));
+@media (hover: hover) {
+  .unit__guide:hover {
+    background: color-mix(in srgb, var(--hue) 10%, var(--surface));
+    border-color: color-mix(in srgb, var(--hue) 30%, var(--line));
+  }
 }
 .guide {
   text-align: left;
@@ -2241,7 +2331,7 @@
 }
 
 /* 낮은 화면(접은 아이폰 듀오 등)에서는 결과 화면 간격을 줄인다 */
-@media (max-height: 780px) {
+@media (max-height: 840px) {
   .result {
     gap: 12px;
     padding: 18px 20px;

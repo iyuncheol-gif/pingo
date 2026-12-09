@@ -27,8 +27,9 @@ export function Result({
   onNext?: () => void;
 }) {
   const { state } = useStore();
-  // 접은 아이폰 듀오(높이 678)처럼 낮은 화면에서도 '계속하기'까지 한 화면에 보이게 한다
-  const compact = typeof window !== "undefined" && window.innerHeight < 780;
+  // 접은 아이폰 듀오(높이 678)나 주소창이 위에 붙는 안드로이드 크롬(약 800)에서도
+  // 아래 버튼 두 개가 한 화면에 들어오게 한다. screens.css의 max-height 840과 맞춘다.
+  const compact = typeof window !== "undefined" && window.innerHeight < 840;
   const minutes = Math.floor(result.seconds / 60);
   const seconds = result.seconds % 60;
 

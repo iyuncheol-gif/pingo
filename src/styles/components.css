@@ -31,8 +31,10 @@
   transform: translateY(var(--lift));
   box-shadow: 0 0 0 var(--btn-edge);
 }
-.btn:hover:not(:disabled) {
-  filter: brightness(1.05);
+@media (hover: hover) {
+  .btn:hover:not(:disabled) {
+    filter: brightness(1.05);
+  }
 }
 .btn:disabled {
   --btn-bg: var(--locked);
@@ -80,8 +82,10 @@
   --btn-fg: var(--muted);
   box-shadow: none;
 }
-.btn--quiet:hover:not(:disabled) {
-  background: var(--surface-2);
+@media (hover: hover) {
+  .btn--quiet:hover:not(:disabled) {
+    background: var(--surface-2);
+  }
 }
 
 /* ---------- Card & option ---------- */
@@ -114,8 +118,10 @@
   transition: transform var(--fast), box-shadow var(--fast), border-color var(--fast),
     background var(--fast);
 }
-.opt:hover:not(:disabled):not(.is-on) {
-  background: var(--surface-2);
+@media (hover: hover) {
+  .opt:hover:not(:disabled):not(.is-on) {
+    background: var(--surface-2);
+  }
 }
 .opt:active:not(:disabled) {
   transform: translateY(var(--lift));

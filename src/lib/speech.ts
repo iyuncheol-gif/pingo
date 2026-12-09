@@ -12,6 +12,9 @@
 const NOVELTY =
   /^(albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|junior|kathy|fred|ralph|princess|deranged|hysterical|bruce|agnes)/i;
 
+/** 음성 언어 코드를 en-us 꼴로 맞춘다. 안드로이드 크롬은 en_US처럼 밑줄로 준다. */
+const langOf = (voice: SpeechSynthesisVoice) => voice.lang.toLowerCase().replace("_", "-");
+
 /** 높을수록 자연스러운 음성. 기기마다 있는 음성이 달라 점수제로 고른다. */
 function quality(voice: SpeechSynthesisVoice): number {
   const name = voice.name.toLowerCase();
@@ -33,7 +36,7 @@ function quality(voice: SpeechSynthesisVoice): number {
   if (!voice.localService) score += 20;
 
   // 미국식 영어를 기본으로
-  const lang = voice.lang.toLowerCase();
+  const lang = langOf(voice);
   if (lang === "en-us") score += 14;
   else if (lang === "en-gb") score += 8;
   else if (lang.startsWith("en")) score += 3;
@@ -68,7 +71,7 @@ if (typeof window !== "undefined" && window.speechSynthesis) {
 
 export function englishVoices(): SpeechSynthesisVoice[] {
   return refresh()
-    .filter((voice) => voice.lang.toLowerCase().startsWith("en") && !NOVELTY.test(voice.name))
+    .filter((voice) => langOf(voice).startsWith("en") && !NOVELTY.test(voice.name))
     .sort((a, b) => quality(b) - quality(a));
 }
 
@@ -82,7 +85,7 @@ function chooseVoice(): SpeechSynthesisVoice | null {
     const exact = list.find((voice) => voice.voiceURI === manualURI);
     if (exact) return exact;
   }
-  return englishVoices()[0] ?? list.find((v) => v.lang.toLowerCase().startsWith("en")) ?? null;
+  return englishVoices()[0] ?? list.find((v) => langOf(v).startsWith("en")) ?? null;
 }
 
 export function currentVoice(): SpeechSynthesisVoice | null {
@@ -143,7 +146,7 @@ export function speak(text: string, { slow = false }: { slow?: boolean } = {}): 
     // iOS는 현재 목록에 없는 음성 객체를 받으면 아무 소리 없이 무시한다
     if (withVoice && voice && voices.includes(voice)) {
       utter.voice = voice;
-      utter.lang = voice.lang;
+      utter.lang = voice.lang.replace("_", "-");
     } else {
       utter.lang = "en-US";
     }
@@ -164,7 +167,7 @@ export function speak(text: string, { slow = false }: { slow?: boolean } = {}): 
   }
 
   /** 기기가 인식한 영어 음성 개수 — 진단에 쓴다 */
-  voiceCountAtLastPlay = voices.filter((v) => v.lang.toLowerCase().startsWith("en")).length;
+  voiceCountAtLastPlay = voices.filter((v) => langOf(v).startsWith("en")).length;
 
   lastError = null;
 

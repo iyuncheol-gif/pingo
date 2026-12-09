@@ -239,6 +239,14 @@ export function Onboarding() {
               placeholder="닉네임 (선택)"
               maxLength={12}
               aria-label="닉네임"
+              enterKeyHint="go"
+              /* 휴대폰에서는 자판이 아래 버튼을 가린다. 자판의 이동 키로 바로 시작하게 한다. */
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  actions.onboard(name.trim(), reason, goal, skip);
+                }
+              }}
             />
             <div className="summary card card--flat">
               <h4 className="t-head">설정 요약</h4>
@@ -261,7 +269,8 @@ export function Onboarding() {
         )}
       </main>
 
-      <footer className={`onb__foot ${step === "hello" ? "is-hidden" : ""}`}>
+      {/* 시작 지점 단계는 고르는 순간 넘어간다. 아래 버튼이 있으면 무엇을 고른 건지 모른 채 눌리게 된다. */}
+      <footer className={`onb__foot ${step === "hello" || step === "entry" ? "is-hidden" : ""}`}>
         <Button
           size="lg"
           disabled={(step === "reason" && !reason) || (step === "level" && level === null)}

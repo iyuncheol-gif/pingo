@@ -1,4 +1,14 @@
-import { IconCheck, IconCrown, IconFlame, IconGem, IconLeague, IconMoon, IconSun, Mascot } from "../art/brand";
+import {
+  Mascot,
+  IconCheck,
+  IconCrown,
+  IconFlame,
+  IconGem,
+  IconLeague,
+  IconMoon,
+  IconPlus,
+  IconSun,
+} from "../art/brand";
 import { Bar, Button } from "../components/ui";
 import { LEAGUES, leagueTier } from "../data/league";
 import { TIER_LABEL } from "../data/course";
@@ -42,6 +52,7 @@ export function Profile() {
   };
 
   const currentSection = progress.unitStatus.find((entry) => entry.unlocked && entry.done < entry.total);
+  const finishedUnits = progress.unitStatus.filter((entry) => entry.done >= entry.total).length;
 
   return (
     <div className="page">
@@ -57,7 +68,7 @@ export function Profile() {
           <div style={{ marginTop: 12 }}>
             <Bar value={progress.completedNodes} max={progress.totalNodes} thin />
             <p className="t-cap" style={{ marginTop: 6 }}>
-              {progress.completedNodes}/{progress.totalNodes} 노드 · {progress.percent}%
+              유닛 {finishedUnits}/{progress.unitStatus.length} 완료 · 코스 {progress.percent}%
             </p>
           </div>
         </div>
@@ -90,20 +101,23 @@ export function Profile() {
 
       <section className="card panel">
         <h3 className="panel__title">설정</h3>
-        <div className="setting">
+        <div className="setting setting--stack">
           <div className="grow">
-            <strong className="t-head">화면 테마</strong>
+            <strong className="t-head" id="theme-label">화면 테마</strong>
             <p className="t-cap">시스템 설정을 따르거나 직접 고정할 수 있어요</p>
           </div>
-          <div className="segmented">
+          <div className="segmented" role="group" aria-labelledby="theme-label">
             {(["system", "light", "dark"] as const).map((value) => (
               <button
                 key={value}
                 type="button"
                 className={state.settings.theme === value ? "is-on" : ""}
+                aria-pressed={state.settings.theme === value}
                 onClick={() => actions.setSettings({ theme: value })}
               >
-                {value === "system" ? "자동" : value === "light" ? <IconSun size={16} /> : <IconMoon size={16} />}
+                {value === "light" && <IconSun size={15} />}
+                {value === "dark" && <IconMoon size={15} />}
+                {value === "system" ? "자동" : value === "light" ? "밝게" : "어둡게"}
               </button>
             ))}
           </div>
@@ -113,21 +127,21 @@ export function Profile() {
             <strong className="t-head">효과음</strong>
             <p className="t-cap">정답·오답 피드백 사운드</p>
           </div>
-          <Toggle on={state.settings.sound} onChange={(on) => actions.setSettings({ sound: on })} />
+          <Toggle label="효과음" on={state.settings.sound} onChange={(on) => actions.setSettings({ sound: on })} />
         </div>
         <div className="setting">
           <div className="grow">
             <strong className="t-head">듣기 문제 자동 재생</strong>
             <p className="t-cap">문제가 나오면 바로 읽어 줘요</p>
           </div>
-          <Toggle on={state.settings.autoSpeak} onChange={(on) => actions.setSettings({ autoSpeak: on })} />
+          <Toggle label="듣기 문제 자동 재생" on={state.settings.autoSpeak} onChange={(on) => actions.setSettings({ autoSpeak: on })} />
         </div>
         <div className="setting">
           <div className="grow">
             <strong className="t-head">듣기 문제 출제</strong>
             <p className="t-cap">기기에 영어 음성이 없으면 꺼 두세요</p>
           </div>
-          <Toggle on={state.settings.listening} onChange={(on) => actions.setSettings({ listening: on })} />
+          <Toggle label="듣기 문제 출제" on={state.settings.listening} onChange={(on) => actions.setSettings({ listening: on })} />
         </div>
       </section>
 
@@ -175,9 +189,13 @@ export function Profile() {
             );
           })}
         </ul>
-        <Button tone="ghost" style={{ marginTop: 12 }} onClick={actions.addProfile}>
+        {/* 목록과 같은 높이의 점선 줄 — 따로 떠 있는 버튼보다 '여기에 하나 더'로 읽힌다 */}
+        <button type="button" className="profiles__add" onClick={actions.addProfile}>
+          <span className="profiles__add-mark" aria-hidden="true">
+            <IconPlus size={16} />
+          </span>
           새 학습자 추가
-        </Button>
+        </button>
       </section>
 
       <section className="card panel">
@@ -187,6 +205,7 @@ export function Profile() {
         </p>
         <Button
           tone="ghost"
+          className="btn--danger"
           onClick={() => {
             if (window.confirm("모든 학습 기록을 지우고 처음부터 시작할까요?")) actions.reset();
           }}
@@ -272,7 +291,7 @@ function VoicePicker() {
         >
           {voices.map((voice) => (
             <option key={voice.voiceURI} value={voice.voiceURI}>
-              {voice.name} ({voice.lang})
+              {voice.name} ({voice.lang.replace("_", "-")})
             </option>
           ))}
         </select>
@@ -315,12 +334,22 @@ function Tile({
   );
 }
 
-function Toggle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+function Toggle({
+  on,
+  onChange,
+  label,
+}: {
+  on: boolean;
+  onChange: (on: boolean) => void;
+  /** 스크린리더가 읽을 이름 — 없으면 '스위치, 켬'만 들린다 */
+  label: string;
+}) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={on}
+      aria-label={label}
       className={`toggle ${on ? "is-on" : ""}`}
       onClick={() => onChange(!on)}
     >

@@ -35,6 +35,8 @@ button {
   background: none;
   cursor: pointer;
   padding: 0;
+  /* iOS가 빠른 연속 탭을 두 번 탭 확대로 읽어 두 번째 탭을 삼키지 않게 한다. */
+  touch-action: manipulation;
 }
 
 h1,

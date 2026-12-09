@@ -201,6 +201,12 @@ export const IconSections = (p: IconProps) => (
   </I>
 );
 
+export const IconPlus = (p: IconProps) => (
+  <I {...p}>
+    <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+  </I>
+);
+
 export const IconArrowUp = (p: IconProps) => (
   <I {...p}>
     <path d="M12 19V5.5M6 11l6-6 6 6" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
