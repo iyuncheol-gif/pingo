@@ -34,6 +34,10 @@ export const tierRule = (tier: Tier) => TIER_RULES[tier];
 
 const NORMAL_LENGTH = 11;
 const REVIEW_LENGTH = 15;
+/** 직접 쓰기로 낼 수 있는 문장의 최대 단어 수 */
+const MAX_TYPE_WORDS = 12;
+/** 단어 배열 문제의 타일 수 상한 (정답 + 미끼) */
+const MAX_TILES = 18;
 
 const tokenize = (sentence: Sentence) =>
   sentence.tokens ?? sentence.en.replace(/[.,?!]/g, "").split(/\s+/).filter(Boolean);
@@ -63,11 +67,17 @@ function distractorPool(exclude: Word[], tier: Tier): Word[] {
 
 function buildBank(tokens: string[], distractorPool: string[], rule: TierRule, rand: () => number) {
   const used = new Set(tokens.map((t) => t.toLowerCase()));
-  const extras = sample(
-    distractorPool.filter((t) => !used.has(t.toLowerCase())),
-    rule.distractors,
-    rand,
-  );
+  /* 문장이 길면 미끼를 줄여 타일이 한 화면(좁은 폰 기준)을 넘지 않게 한다.
+     그래도 미끼는 최소 2개 — 남은 타일만 주워 담는 문제가 되지 않게 */
+  const decoyCount = Math.max(2, Math.min(rule.distractors, MAX_TILES - tokens.length));
+  // 후보는 여러 문장의 단어를 이어 붙인 것이라 같은 단어가 여럿 들어 있다 — 미끼가 겹치지 않게 한 번씩만
+  const candidates = distractorPool.filter((t) => {
+    const key = t.toLowerCase();
+    if (used.has(key)) return false;
+    used.add(key);
+    return true;
+  });
+  const extras = sample(candidates, decoyCount, rand);
   return shuffle([...tokens, ...extras], rand);
 }
 
@@ -220,7 +230,8 @@ export function buildLesson(spec: LessonSpec, attempt = 0): Exercise[] {
       });
       return;
     }
-    if (roll < rule.listenRate + rule.typeRate) {
+    // 긴 문장을 통째로 치게 하면 실력보다 타자를 시험하게 된다 — 배열로 낸다
+    if (enTokens.length <= MAX_TYPE_WORDS && roll < rule.listenRate + rule.typeRate) {
       items.push({
         kind: "type-in",
         id: nextId(),
@@ -382,9 +393,30 @@ const CONTRACTIONS: [RegExp, string][] = [
   [/\b(i|you|he|she|we|they)'d\b/g, "$1 would"],
   [/\blet's\b/g, "let us"],
   [/\bcan't\b/g, "can not"],
+  [/\bcannot\b/g, "can not"],
   [/\bwon't\b/g, "will not"],
-  [/\bn't\b/g, " not"],
+  // don't, isn't … — n 앞은 단어 중간이라 \b를 붙이면 걸리지 않는다
+  [/n't\b/g, " not"],
 ];
+
+/* 두 가지로 풀리는 축약형 — she's 는 she is 도 she has 도, I'd 는 I would 도 I had 도 된다.
+   정답 쪽을 두 갈래로 모두 풀어 두면 학습자가 어느 쪽으로 풀어 써도 맞는다 */
+const TWO_WAY: [RegExp, string, string][] = [
+  [/\b(he|she|it|that|what|who|there|here)'s\b/, "$1 is", "$1 has"],
+  [/\b(i|you|he|she|we|they)'d\b/, "$1 would", "$1 had"],
+];
+
+const readings = (answer: string): string[] => {
+  let out = [answer.toLowerCase().replace(/[’‘`]/g, "'")];
+  for (const [pattern, first, second] of TWO_WAY) {
+    for (let guard = 0; guard < 3 && out.some((text) => pattern.test(text)); guard += 1) {
+      out = out.flatMap((text) =>
+        pattern.test(text) ? [text.replace(pattern, first), text.replace(pattern, second)] : [text],
+      );
+    }
+  }
+  return out;
+};
 
 export const normalize = (value: string) => {
   let text = value.toLowerCase().replace(/[’‘`]/g, "'");
@@ -395,27 +427,42 @@ export const normalize = (value: string) => {
     .trim();
 };
 
-/** 두 문자열의 편집 거리 (오타 허용 판정용) */
-function distance(a: string, b: string): number {
+/** 두 문자열의 편집 거리 (오타 허용 판정용).
+    이웃한 두 글자가 뒤바뀐 것(pateint)도 오타 하나로 센다 */
+function distance(a: string, b: string, limit: number): number {
   if (a === b) return 0;
-  if (Math.abs(a.length - b.length) > 2) return 99;
+  // 길이 차이만으로 이미 허용치를 넘으면 계산할 필요가 없다
+  if (Math.abs(a.length - b.length) > limit) return limit + 1;
+  let before: number[] = [];
   let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i += 1) {
     const row = [i];
     for (let j = 1; j <= b.length; j += 1) {
-      row[j] = Math.min(
+      let cost = Math.min(
         prev[j] + 1,
         row[j - 1] + 1,
         prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
       );
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        cost = Math.min(cost, before[j - 2] + 1);
+      }
+      row[j] = cost;
     }
+    before = prev;
     prev = row;
   }
   return prev[b.length];
 }
 
-/** 길이에 비례한 오타 허용치 — 짧은 답은 엄격하게 본다 */
-const typoBudget = (length: number) => (length >= 18 ? 2 : length >= 6 ? 1 : 0);
+/* 문장 전체 허용 오타 수 — 짧은 답은 엄격하게, 긴 문장은 길이에 비례해 너그럽게.
+   예전엔 70자 문장도 두 글자까지만 봐줘서 긴 B2 문장에서 하트가 쉽게 깎였다. */
+const typoBudget = (length: number) =>
+  length < 6 ? 0 : length < 18 ? 1 : Math.max(2, Math.floor(length / 20));
+
+/* 단어 하나에서 봐주는 글자 수. 세 글자 이하(in/on, he/she, a/an)는 한 글자만 달라도
+   뜻이 바뀌므로 봐주지 않는다. 다섯 글자 단어에서 두 글자를 봐주면 fix/fixed 같은
+   시제 실수까지 오타로 통과된다 */
+const wordSlack = (word: string) => (word.length <= 3 ? 0 : word.length <= 7 ? 1 : 2);
 
 export type Verdict = "ok" | "typo" | "no";
 
@@ -424,7 +471,21 @@ const compare = (expected: string, given: string): Verdict => {
   const got = normalize(given);
   if (want === got) return "ok";
   const budget = typoBudget(want.length);
-  return budget > 0 && distance(want, got) <= budget ? "typo" : "no";
+  if (budget === 0) return "no";
+  const wantWords = want.split(" ");
+  const gotWords = got.split(" ");
+  // 단어 수가 다르면 빠뜨렸거나 더 쓴 것 — 띄어쓰기 한 칸(every one)만 오타로 본다
+  if (wantWords.length !== gotWords.length) return distance(want, got, 1) <= 1 ? "typo" : "no";
+  let used = 0;
+  for (let i = 0; i < wantWords.length; i += 1) {
+    if (wantWords[i] === gotWords[i]) continue;
+    const slack = wordSlack(wantWords[i]);
+    const off = distance(wantWords[i], gotWords[i], slack);
+    if (off > slack) return "no";
+    used += off;
+    if (used > budget) return "no";
+  }
+  return "typo";
 };
 
 export function gradeAnswer(exercise: Exercise, response: unknown): Verdict {
@@ -444,7 +505,7 @@ export function gradeAnswer(exercise: Exercise, response: unknown): Verdict {
     case "type-in": {
       if (typeof response !== "string") return "no";
       let best: Verdict = "no";
-      for (const candidate of exercise.accept) {
+      for (const candidate of exercise.accept.flatMap(readings)) {
         const verdict = compare(candidate, response);
         if (verdict === "ok") return "ok";
         if (verdict === "typo") best = "typo";

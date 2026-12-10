@@ -2340,3 +2340,32 @@
     gap: 6px;
   }
 }
+
+/* 낮은 화면(접은 아이폰 듀오 466×678 등)에서는 레슨 간격을 줄인다.
+   B2 문장은 타일이 18개까지 나와 다섯 줄이 되는데, 그대로 두면 마지막 줄이
+   하단 확인 버튼 뒤로 숨어 정답 단어가 안 보인다 */
+@media (max-height: 760px) {
+  .lesson__q {
+    margin-bottom: 14px;
+  }
+  .listen__players {
+    margin-bottom: 14px;
+  }
+  .play--main {
+    height: 60px;
+  }
+  .play--slow {
+    height: 48px;
+  }
+  .bank__answer {
+    min-height: 92px;
+    padding: 10px 4px;
+  }
+  .bank__pool {
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .tile {
+    min-height: 40px;
+  }
+}
