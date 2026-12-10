@@ -1,10 +1,11 @@
 /* ============================================================
    레슨 생성기
    난이도(tier)가 문제 구성을 바꾼다 — 듀오링고의 섹션별 난이도 상승을 재현.
-     tier 1 기초 : 보기 3개, 미끼 2개, 타이핑 없음, 짧은 문장
-     tier 2 초급 : 보기 4개, 미끼 3개, 타이핑 소량
-     tier 3 중급 : 보기 4개, 미끼 4개, 타이핑/듣기 비중 증가
-     tier 4 상급 : 보기 5개, 미끼 5개, 타이핑 중심, 긴 문장
+     tier 1 기초 : 보기 3개, 미끼 2개, 듣기 20%, 짧은 문장
+     tier 2 초급 : 보기 4개, 미끼 3개, 듣기 25%
+     tier 3 중급 : 보기 4개, 미끼 4개, 듣기 30%
+     tier 4 상급 : 보기 5개, 미끼 5개, 듣기 30%, 긴 문장
+   직접 쓰기 비율은 레벨과 상관없이 평균 52% (TYPE_SHARE).
    유닛 복습 노드는 한 단계 더 어렵게 취급한다.
    ============================================================ */
 
@@ -17,25 +18,26 @@ import type { Exercise, LessonSpec } from "./types";
 interface TierRule {
   choices: number;
   distractors: number;
-  /** 0~1, 문장 문제 중 직접 입력 비율 */
-  typeRate: number;
   /** 0~1, 문장 문제 중 듣기 비율 */
   listenRate: number;
 }
 
 const TIER_RULES: Record<Tier, TierRule> = {
-  1: { choices: 3, distractors: 2, typeRate: 0, listenRate: 0.2 },
-  2: { choices: 4, distractors: 3, typeRate: 0.15, listenRate: 0.25 },
-  3: { choices: 4, distractors: 4, typeRate: 0.35, listenRate: 0.3 },
-  4: { choices: 5, distractors: 5, typeRate: 0.5, listenRate: 0.3 },
+  1: { choices: 3, distractors: 2, listenRate: 0.2 },
+  2: { choices: 4, distractors: 3, listenRate: 0.25 },
+  3: { choices: 4, distractors: 4, listenRate: 0.3 },
+  4: { choices: 5, distractors: 5, listenRate: 0.3 },
 };
+
+/** 문장 문제 중 직접 쓰기 비율 — A1부터 B2까지 같은 평균.
+    한 동그라미(레슨 3회) 안에서는 42% → 52% → 62%로 늘리고, 유닛 복습은 52% */
+const TYPE_SHARE = 0.52;
+const TYPE_STEP = 0.1;
 
 export const tierRule = (tier: Tier) => TIER_RULES[tier];
 
 const NORMAL_LENGTH = 11;
 const REVIEW_LENGTH = 15;
-/** 직접 쓰기로 낼 수 있는 문장의 최대 단어 수 */
-const MAX_TYPE_WORDS = 12;
 /** 단어 배열 문제의 타일 수 상한 (정답 + 미끼) */
 const MAX_TILES = 18;
 
@@ -91,16 +93,13 @@ export function buildLesson(spec: LessonSpec, attempt = 0): Exercise[] {
      회차가 오를수록 직접 쓰기와 미끼를 늘려 같은 문제를 반복하는 느낌을 줄인다. */
   const round = Math.max(0, Math.min(2, spec.round ?? 0));
   const tierBase = TIER_RULES[effectiveTier];
-  const base: TierRule = {
+  const rule: TierRule = {
     choices: Math.min(5, tierBase.choices + (round >= 2 ? 1 : 0)),
     distractors: tierBase.distractors + (round >= 1 ? 1 : 0),
-    typeRate: Math.min(0.6, tierBase.typeRate + round * 0.1),
     listenRate: tierBase.listenRate,
   };
+  const typeShare = spec.isReview ? TYPE_SHARE : TYPE_SHARE + (round - 1) * TYPE_STEP;
   const listening = spec.allowListening !== false;
-  const rule: TierRule = listening
-    ? base
-    : { ...base, listenRate: 0, typeRate: Math.min(0.6, base.typeRate + base.listenRate) };
   const rand = mulberry32(hashString(`${spec.unitId}:${spec.lessonIndex}:${attempt}`));
 
   /* 재료를 셋으로 나눈다.
@@ -213,26 +212,22 @@ export function buildLesson(spec: LessonSpec, attempt = 0): Exercise[] {
     for (const forms of wordGroups) if (forms[round]) recognitionQueue.push(forms[round]);
   }
 
-  /* --- 2) 문장 다루기 — 문장 하나당 문제 하나. 같은 문장이 여러 번 나오지 않게 한다 --- */
-  sentences.forEach((sentence) => {
-    const roll = rand();
+  /* --- 2) 문장 다루기 — 문장 하나당 문제 하나. 어떤 형태로 낼지는 4)에서 몫을 정해 고른다 --- */
+  type SentenceKind = "listen" | "type-in" | "word-bank";
+  const sentenceItem = (sentence: Sentence, kind: SentenceKind): Exercise => {
     const enTokens = tokenize(sentence);
-    const koTokens = koTokenize(sentence);
-
-    if (roll < rule.listenRate) {
-      items.push({
+    if (kind === "listen") {
+      return {
         kind: "listen",
         id: nextId(),
         tokens: enTokens,
         bank: buildBank(enTokens, tokenPool, rule, rand),
         sentence,
         isNew: false,
-      });
-      return;
+      };
     }
-    // 긴 문장을 통째로 치게 하면 실력보다 타자를 시험하게 된다 — 배열로 낸다
-    if (enTokens.length <= MAX_TYPE_WORDS && roll < rule.listenRate + rule.typeRate) {
-      items.push({
+    if (kind === "type-in") {
+      return {
         kind: "type-in",
         id: nextId(),
         direction: "ko->en",
@@ -240,21 +235,21 @@ export function buildLesson(spec: LessonSpec, attempt = 0): Exercise[] {
         accept: [sentence.en],
         sentence,
         isNew: false,
-      });
-      return;
+      };
     }
     const toEnglish = rand() > 0.4;
-    items.push({
+    const tokens = toEnglish ? enTokens : koTokenize(sentence);
+    return {
       kind: "word-bank",
       id: nextId(),
       direction: toEnglish ? "ko->en" : "en->ko",
       prompt: toEnglish ? sentence.ko : sentence.en,
-      tokens: toEnglish ? enTokens : koTokens,
-      bank: buildBank(toEnglish ? enTokens : koTokens, toEnglish ? tokenPool : koTokenPool, rule, rand),
+      tokens,
+      bank: buildBank(tokens, toEnglish ? tokenPool : koTokenPool, rule, rand),
       sentence,
       isNew: false,
-    });
-  });
+    };
+  };
 
   /* --- 3) 짝 맞추기 (복습/중급 이상에서만) --- */
   if (words.length >= 4 && (spec.isReview || effectiveTier >= 2)) {
@@ -271,14 +266,11 @@ export function buildLesson(spec: LessonSpec, attempt = 0): Exercise[] {
      인지(고르기) / 산출(쓰기·듣기) / 짝맞추기에 각각 몫을 배정한다. --- */
   const target = spec.isReview ? REVIEW_LENGTH : NORMAL_LENGTH;
 
-  const production = items.filter(
-    (item) => item.kind === "word-bank" || item.kind === "listen" || item.kind === "type-in",
-  );
   const matching = items.filter((item) => item.kind === "match");
 
   const wantMatch = Math.min(matching.length, 1);
   const wantProduction = Math.min(
-    production.length,
+    sentences.length,
     Math.max(3, Math.round(target * (spec.isReview ? 0.5 : 0.45))),
   );
   const wantRecognition = Math.max(2, target - wantProduction - wantMatch);
@@ -287,20 +279,32 @@ export function buildLesson(spec: LessonSpec, attempt = 0): Exercise[] {
   const chosenRecognition = recognitionQueue.slice(0, wantRecognition);
 
   // 새 문장 → 바로 앞 레슨 문장 → 오래된 문장 순으로 담는다
-  const sentenceOf = (item: Exercise) =>
-    "sentence" in item && item.sentence ? item.sentence.en : "";
-  const fromList = (list: Sentence[]) => {
-    const keys = new Set(list.map((s) => s.en));
-    return shuffle(
-      production.filter((item) => keys.has(sentenceOf(item))),
-      rand,
-    );
-  };
-  const chosenProduction: Exercise[] = [
-    ...fromList(newSentences),
-    ...fromList(recentSentences),
-    ...fromList(olderSentences),
+  const chosenSentences = [
+    ...shuffle(newSentences, rand),
+    ...shuffle(recentSentences, rand),
+    ...shuffle(olderSentences, rand),
   ].slice(0, wantProduction);
+
+  /* 직접 쓰기·듣기 개수는 문장마다 주사위를 굴리지 않고 몫으로 정한다.
+     문장마다 굴리면 레슨·레벨마다 비율이 들쭉날쭉해진다.
+     소수점은 확률로 올려(5문장 × 52% = 2.6 → 60% 확률로 3개) 평균이 정확히 맞게 한다.
+     듣기는 켜져 있으면 레슨마다 최소 1개 — 확률만으로는 한 레슨 내내 안 나오는 경우가 잦다 */
+  const quota = (expected: number) => Math.floor(expected) + (rand() < expected % 1 ? 1 : 0);
+  const count = chosenSentences.length;
+  const typeCount = Math.min(quota(typeShare * count), count - (listening ? 1 : 0));
+  const listenCount = listening
+    ? Math.max(1, Math.min(quota(rule.listenRate * count), count - typeCount))
+    : 0;
+  const kinds = shuffle(
+    chosenSentences.map(
+      (_, index): SentenceKind =>
+        index < typeCount ? "type-in" : index < typeCount + listenCount ? "listen" : "word-bank",
+    ),
+    rand,
+  );
+  const chosenProduction = chosenSentences.map((sentence, index) =>
+    sentenceItem(sentence, kinds[index]),
+  );
 
   /* 문장이 모자라 칸을 못 채우면 같은 문장을 또 내지 말고
      인지 문제를 더 넣는다 — 큐 순서상 아직 안 물은 단어가 먼저 나온다 */
@@ -311,26 +315,6 @@ export function buildLesson(spec: LessonSpec, attempt = 0): Exercise[] {
   ) {
     chosenRecognition.push(recognitionQueue[spare]);
     spare += 1;
-  }
-
-  /* 듣기는 레슨마다 최소 1개 보장 — 확률만으로는 한 레슨 내내 안 나오는 경우가 잦다 */
-  /* 산출 문제 하나를 "같은 문장"의 듣기로 바꾼다. 다른 문장을 새로 뽑으면
-     이미 낸 문장과 겹쳐 한 레슨에 같은 문장이 두 번 나온다 */
-  if (listening && !chosenProduction.some((item) => item.kind === "listen")) {
-    const wordBankAt = chosenProduction.findIndex((item) => item.kind === "word-bank");
-    const swapAt = wordBankAt >= 0 ? wordBankAt : 0;
-    const source = chosenProduction[swapAt];
-    if (source && "sentence" in source && source.sentence) {
-      const enTokens = tokenize(source.sentence);
-      chosenProduction[swapAt] = {
-        kind: "listen",
-        id: source.id,
-        tokens: enTokens,
-        bank: buildBank(enTokens, tokenPool, rule, rand),
-        sentence: source.sentence,
-        isNew: false,
-      };
-    }
   }
 
   // 배치: 앞쪽은 인지 문제로 워밍업 → 짝맞추기 → 이후 산출 문제를 섞어 배치
